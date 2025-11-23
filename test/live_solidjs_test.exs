@@ -1,0 +1,179 @@
+defmodule LiveSolidJSTest do
+  use ExUnit.Case
+
+  import LiveSolidJS
+  import Phoenix.Component
+  import Phoenix.LiveViewTest
+
+  alias LiveSolidJS.Test
+
+  doctest LiveSolidJS
+
+  describe "basic component rendering" do
+    def simple_component(assigns) do
+      ~H"""
+      <.solid name="MyComponent" firstName="john" lastName="doe" />
+      """
+    end
+
+    test "renders component with correct props" do
+      html = render_component(&simple_component/1)
+      solid = Test.get_solid(html)
+
+      assert solid.component == "MyComponent"
+      assert solid.props == %{"firstName" => "john", "lastName" => "doe"}
+    end
+
+    test "generates consistent ID" do
+      html = render_component(&simple_component/1)
+      solid = Test.get_solid(html)
+
+      assert solid.id =~ ~r/MyComponent-\d+/
+    end
+  end
+
+  describe "multiple components" do
+    def multi_component(assigns) do
+      ~H"""
+      <div>
+        <.solid id="profile-1" firstName="John" name="UserProfile" />
+        <.solid id="card-1" firstName="Jane" name="UserCard" />
+      </div>
+      """
+    end
+
+    test "finds first component by default" do
+      html = render_component(&multi_component/1)
+      solid = Test.get_solid(html)
+
+      assert solid.component == "UserProfile"
+      assert solid.props == %{"firstName" => "John"}
+    end
+
+    test "finds specific component by name" do
+      html = render_component(&multi_component/1)
+      solid = Test.get_solid(html, name: "UserCard")
+
+      assert solid.component == "UserCard"
+      assert solid.props == %{"firstName" => "Jane"}
+    end
+
+    test "finds specific component by id" do
+      html = render_component(&multi_component/1)
+      solid = Test.get_solid(html, id: "card-1")
+
+      assert solid.component == "UserCard"
+      assert solid.id == "card-1"
+    end
+
+    test "raises error when component with name not found" do
+      html = render_component(&multi_component/1)
+
+      assert_raise RuntimeError,
+                   ~r/No SolidJS component found with name="Unknown".*Available components: UserProfile#profile-1, UserCard#card-1/,
+                   fn ->
+                     Test.get_solid(html, name: "Unknown")
+                   end
+    end
+
+    test "raises error when component with id not found" do
+      html = render_component(&multi_component/1)
+
+      assert_raise RuntimeError,
+                   ~r/No SolidJS component found with id="unknown-id".*Available components: UserProfile#profile-1, UserCard#card-1/,
+                   fn ->
+                     Test.get_solid(html, id: "unknown-id")
+                   end
+    end
+  end
+
+  describe "styling" do
+    def styled_component(assigns) do
+      ~H"""
+      <.solid name="MyComponent" class="bg-blue-500 rounded-sm" />
+      """
+    end
+
+    test "applies CSS classes" do
+      html = render_component(&styled_component/1)
+      solid = Test.get_solid(html)
+
+      assert solid.class == "bg-blue-500 rounded-sm"
+    end
+  end
+
+  describe "SSR behavior" do
+    def ssr_component(assigns) do
+      ~H"""
+      <.solid name="MyComponent" ssr={false} />
+      """
+    end
+
+    test "respects SSR flag" do
+      html = render_component(&ssr_component/1)
+      solid = Test.get_solid(html)
+
+      assert solid.ssr == false
+    end
+  end
+
+  describe "slots" do
+    def component_with_named_slot(assigns) do
+      ~H"""
+      <.solid name="WithSlots">
+        <:hello>Simple content</:hello>
+      </.solid>
+      """
+    end
+
+    def component_with_inner_block(assigns) do
+      ~H"""
+      <.solid name="WithSlots">
+        Simple content
+      </.solid>
+      """
+    end
+
+    test "warns about usage of named slot" do
+      assert_raise RuntimeError,
+                   "Unsupported slot: hello, only one default slot is supported, passed as solidjs children.",
+                   fn -> render_component(&component_with_named_slot/1) end
+    end
+
+    test "renders default slot with inner_block" do
+      html = render_component(&component_with_inner_block/1)
+      solid = Test.get_solid(html)
+
+      assert solid.slots == %{"default" => "Simple content"}
+    end
+
+    test "encodes slot as base64" do
+      html = render_component(&component_with_inner_block/1)
+
+      # Get raw data-slots attribute to verify base64 encoding
+      doc = Floki.parse_fragment!(html)
+      slots_attr = Floki.attribute(doc, "data-slots")
+
+      slots =
+        slots_attr
+        |> Jason.decode!()
+        |> Enum.map(fn {key, value} -> {key, Base.decode64!(value)} end)
+        |> Enum.into(%{})
+
+      assert slots == %{"default" => "Simple content"}
+    end
+
+    test "handles empty slots" do
+      html =
+        render_component(fn assigns ->
+          ~H"""
+          <.solid name="WithSlots" />
+          """
+        end)
+
+      solid = Test.get_solid(html)
+
+      assert solid.slots == %{}
+    end
+  end
+end

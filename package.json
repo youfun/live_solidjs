@@ -1,0 +1,41 @@
+{
+  "name": "live_solidjs",
+  "version": "0.1.0",
+  "description": "E2E reactivity from SolidJS and LiveView",
+  "license": "MIT",
+  "module": "./assets/js/live_solidjs/index.ts",
+  "exports": {
+    ".": {
+      "import": "./assets/js/live_solidjs/index.ts",
+      "types": "./assets/js/live_solidjs/index.d.mts"
+    },
+    "./server": "./assets/js/live_solidjs/server.tsx",
+    "./vite-plugin": "./assets/js/live_solidjs/vite-plugin.ts"
+  },
+  "author": "OpenMind",
+  "repository": {
+    "type": "git",
+    "url": "git://github.com/openmindw/live_phoenix.git"
+  },
+  "files": [
+    "README.md",
+    "LICENSE.md",
+    "package.json",
+    "assets/js/live_solidjs/*"
+  ],
+  "devDependencies": {
+    "@solidjs/testing-library": "^0.8.2",
+    "@types/node": "^24.10.1",
+    "jsdom": "^24.1.0",
+    "prettier": "^3.3.2",
+    "solid-js": "^1.9.10",
+    "typescript": "^5.9.3",
+    "vite": "^5.4.21",
+    "vite-plugin-solid": "^2.10.2",
+    "vitest": "^2.0.2"
+  },
+  "scripts": {
+    "test": "vitest",
+    "format": "npx prettier --write ."
+  }
+}
