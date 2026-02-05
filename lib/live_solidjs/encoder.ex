@@ -451,6 +451,15 @@ defimpl LiveSolidJS.Encoder, for: Phoenix.LiveView.AsyncResult do
   defp encode_failed(other), do: other
 end
 
+# Phoenix LiveView JS struct (for event handlers like JS.push())
+defimpl LiveSolidJS.Encoder, for: Phoenix.LiveView.JS do
+  def encode(%Phoenix.LiveView.JS{ops: ops}, _opts) do
+    # Return the ops array which contains the JS commands
+    # This allows the client-side to parse and execute them
+    ops
+  end
+end
+
 # Phoenix LiveView Upload structs
 # Explicit implementation of LiveSolidJS.Encoder for UploadConfig
 defimpl LiveSolidJS.Encoder, for: Phoenix.LiveView.UploadConfig do

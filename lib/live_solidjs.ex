@@ -24,12 +24,12 @@ defmodule LiveSolidJS do
     dead = assigns[:socket] == nil or not LiveView.connected?(assigns[:socket])
     render_ssr? = init and dead and Map.get(assigns, :ssr, @ssr_default)
     use_streams = Enum.any?(assigns, fn {_k, v} -> match?(%LiveStream{}, v) end)
+    use_diff = Map.get(assigns, :diff, true)
 
-    require Logger
-    Logger.debug("solid/1: init=#{inspect(init)}, dead=#{inspect(dead)}, connected?=#{inspect(assigns[:socket] && LiveView.connected?(assigns[:socket]))}")
 
     # we manually compute __changed__ for the computed props and slots so it's not sent without reason
     {props, props_changed?} = extract(assigns, :props)
+    {event_handlers, handlers_changed?} = extract(assigns, :handlers)
     {streams, _streams_changed?} = extract(assigns, :streams)
     {slots, slots_changed?} = extract(assigns, :slots)
     component_name = Map.get(assigns, :name)
@@ -48,14 +48,41 @@ defmodule LiveSolidJS do
       Map.drop(props, stream_keys)
     end
 
-    Logger.debug("solid/1: #{if init or dead, do: "INITIAL", else: "SUBSEQUENT"} render - props_to_send keys: #{inspect(Map.keys(props_to_send))}")
+    # Always encode props for SSR and internal use
+    encoded_props = Encoder.encode(props_to_send)
+
+    # Calculate props diff for subsequent renders when diff is enabled
+    {props_data, props_diff_data} = if use_diff and not (init or dead) and props_changed? do
+      # Get previous props from process dictionary
+      prev_props_key = {:live_solidjs_prev_props, component_name}
+      prev_props = Process.get(prev_props_key, %{})
+      
+      # Calculate diff using jsonpatch
+      props_diff = calculate_props_diff(prev_props, encoded_props)
+      
+      # Store current props for next render
+      Process.put(prev_props_key, encoded_props)
+      
+      {nil, props_diff}
+    else
+      # Initial render or diff disabled: send full props
+      if not (init or dead) do
+        # Store props for future diffs
+        prev_props_key = {:live_solidjs_prev_props, component_name}
+        Process.put(prev_props_key, encoded_props)
+      end
+      {encoded_props, nil}
+    end
 
     assigns =
       assigns
       |> Map.put_new(:class, nil)
       |> Map.put(:__component_name, component_name)
-      |> Map.put(:props, Encoder.encode(props_to_send))
+      |> Map.put(:props, props_data)
+      |> Map.put(:props_diff, props_diff_data)
       |> Map.put(:props_changed?, props_changed?)
+      |> Map.put(:__encoded_props, encoded_props)
+      |> Map.put(:event_handlers, if(handlers_changed?, do: Encoder.encode(event_handlers), else: %{}))
       |> Map.put(:streams_diff, Enum.map(streams_diff, &prepare_diff/1))
       |> Map.put(:slots, if(slots_changed?, do: Slots.rendered_slot_map(slots), else: %{}))
 
@@ -64,7 +91,9 @@ defmodule LiveSolidJS do
 
     computed_changed =
       %{
-        props: props_changed?,
+        props: props_data != nil,
+        props_diff: props_diff_data != nil,
+        event_handlers: handlers_changed?,
         slots: slots_changed?,
         ssr_render: render_ssr?,
         streams_diff: use_streams
@@ -81,7 +110,9 @@ defmodule LiveSolidJS do
     <div
       id={assigns[:id] || id(@__component_name)}
       data-name={@__component_name}
-      data-props={"#{json(@props)}"}
+      data-props={if @props, do: "#{json(@props)}", else: nil}
+      data-props-diff={if @props_diff, do: "#{json(@props_diff)}", else: nil}
+      data-event-handlers={"#{json(@event_handlers)}"}
       data-streams-diff={"#{json(@streams_diff)}"}
       data-slots={"#{@slots |> Slots.base_encode_64 |> json}"}
       data-ssr={is_map(@ssr_render)}
@@ -89,6 +120,54 @@ defmodule LiveSolidJS do
       class={@class}
     ><div id={"#{assigns[:id] || id(@__component_name)}-content"} phx-update="ignore"><%= if is_map(@ssr_render), do: raw(@ssr_render[:html]) %></div></div>
     """
+  end
+
+  @doc """
+  Define inline SolidJS component code using the ~SOLID sigil.
+  
+  This sigil writes the SolidJS component code to a file and renders it.
+  The component file is created in `assets/js/solid/_build/` directory.
+  
+  ## Example
+  
+      defmodule MyAppWeb.CounterLive do
+        use MyAppWeb, :live_view
+        import LiveSolidJS
+        
+        def render(assigns) do
+          ~SOLID\"\"\"
+          import { createSignal } from "solid-js"
+          
+          export default function Counter(props) {
+            const [count, setCount] = createSignal(props.count || 0)
+            return <button onClick={() => setCount(c => c + 1)}>{count()}</button>
+          }
+          \"\"\"
+        end
+      end
+  """
+  defmacro sigil_SOLID({:<<>>, _meta, [string]}, []) do
+    caller = __CALLER__
+    # Generate component path based on module name
+    module_name = caller.module |> Module.split() |> Enum.join("_")
+    path = "./assets/js/solid/_build/#{module_name}.tsx"
+
+    # Write the component file at compile time
+    with :ok <- File.mkdir_p(Path.dirname(path)) do
+      File.write!(path, string)
+    end
+
+    quote do
+      ~H"""
+      <LiveSolidJS.solid
+        name={"_build/#{unquote(module_name)}"}
+        socket={@socket}
+        ssr={get_in(assigns, [:solid_opts, :ssr]) != false}
+        class={get_in(assigns, [:solid_opts, :class])}
+        {Map.drop(assigns, [:solid_opts, :socket, :flash, :live_action])}
+      />
+      """
+    end
   end
 
   defp extract(assigns, type) do
@@ -100,12 +179,15 @@ defmodule LiveSolidJS do
     end)
   end
 
-  defp normalize_key(key, _val) when key in ~w(id class ssr name socket __changed__ __given__)a,
+  defp normalize_key(key, _val) when key in ~w(id class ssr diff name socket __changed__ __given__)a,
     do: :special
 
   defp normalize_key(_key, [%{__slot__: _}]), do: :slots
   defp normalize_key(_key, %LiveStream{}), do: :streams
   defp normalize_key(key, val) when is_atom(key), do: key |> to_string() |> normalize_key(val)
+  # Check for event handler attributes (on:event_name or on-event-name)
+  defp normalize_key("on:" <> _event_name, _val), do: :handlers
+  defp normalize_key("on-" <> _event_name, _val), do: :handlers
   defp normalize_key(_key, _val), do: :props
 
   defp key_changed(%{__changed__: nil}, _key), do: true
@@ -114,7 +196,8 @@ defmodule LiveSolidJS do
   defp ssr_render(assigns) do
     try do
       name = Map.get(assigns, :name)
-      encoded_props = Encoder.encode(assigns.props)
+      # Use pre-encoded props (handles case where props is nil due to diff mode)
+      encoded_props = assigns[:__encoded_props] || Encoder.encode(assigns[:props] || %{})
 
       SSR.render(name, encoded_props, assigns.slots)
     rescue
@@ -200,4 +283,23 @@ defmodule LiveSolidJS do
   # Compress the diff for network transfer
   defp prepare_diff(%{op: op, path: p, value: value}), do: [op, p, value]
   defp prepare_diff(%{op: op, path: p}), do: [op, p]
+
+  # Calculate props diff using jsonpatch
+  defp calculate_props_diff(prev_props, current_props) when is_map(prev_props) and is_map(current_props) do
+    case Jsonpatch.diff(prev_props, current_props) do
+      {:ok, patches} -> Enum.map(patches, &normalize_patch/1)
+      _ -> []
+    end
+  end
+
+  defp calculate_props_diff(_prev_props, _current_props), do: []
+
+  # Normalize jsonpatch format to our compact format
+  defp normalize_patch(%{"op" => op, "path" => path, "value" => value}) do
+    [op, path, value]
+  end
+
+  defp normalize_patch(%{"op" => op, "path" => path}) do
+    [op, path]
+  end
 end

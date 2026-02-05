@@ -1,4 +1,4 @@
-import { JSX } from "solid-js";
+import { JSX, Accessor } from "solid-js";
 
 export interface LiveProps {
   pushEvent: (
@@ -19,6 +19,8 @@ export interface LiveProps {
   removeHandleEvent: (callbackRef: string) => void;
   upload: (name: string, files: FileList | File[]) => void;
   uploadTo: (target: string, name: string, files: FileList | File[]) => void;
+  el: HTMLElement;
+  liveSocket: any;
 }
 
 export interface LinkProps extends JSX.AnchorHTMLAttributes<HTMLAnchorElement> {
@@ -41,3 +43,49 @@ export * from './useLiveForm';
 
 // Re-export types and functions from useLiveUpload
 export * from './useLiveUpload';
+
+// useLiveEvent - Subscribe to server-pushed events
+export function useLiveEvent(
+  event: string,
+  callback: (payload: Record<string, any>) => void
+): void;
+
+// useEventReply - Handle pushEvent responses
+export interface UseEventReplyOptions<T> {
+  defaultValue?: T | null;
+  updateData?: (reply: any, current: T | null) => T;
+}
+
+export interface UseEventReplyReturn<T> {
+  data: Accessor<T | null>;
+  isLoading: Accessor<boolean>;
+  execute: (payload?: Record<string, any>) => Promise<any>;
+  cancel: () => void;
+}
+
+export function useEventReply<T = any>(
+  event: string,
+  options?: UseEventReplyOptions<T>
+): UseEventReplyReturn<T>;
+
+// useLiveNavigation - Client-side LiveView navigation
+export interface NavigationOptions {
+  replace?: boolean;
+}
+
+export interface UseLiveNavigationReturn {
+  patch: (to: string | Record<string, string>, options?: NavigationOptions) => void;
+  navigate: (to: string, options?: NavigationOptions) => void;
+}
+
+export function useLiveNavigation(): UseLiveNavigationReturn;
+
+// useLiveConnection - Monitor WebSocket connection state
+export type ConnectionState = "connecting" | "open" | "closing" | "closed";
+
+export interface UseLiveConnectionReturn {
+  connectionState: Accessor<ConnectionState>;
+  isConnected: Accessor<boolean>;
+}
+
+export function useLiveConnection(): UseLiveConnectionReturn;

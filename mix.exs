@@ -36,6 +36,7 @@ defmodule LiveSolidJS.MixProject do
   defp deps do
     [
       {:jason, "~> 1.2"},
+      {:jsonpatch, "~> 0.12.0"},
       {:nodejs, "~> 3.1", optional: true},
       {:floki, ">= 0.30.0", optional: true},
       {:phoenix, ">= 1.7.0"},

@@ -24,7 +24,9 @@ interface SolidHookInstance extends ViewHook {
   _setProps?: SetStoreFunction<Record<string, any>>;
   _props?: Record<string, any>;
   _streamKeys?: Set<string>;
+  _eventHandlers?: Record<string, Function>;
   _dispose?: () => void;
+  liveSocket?: any;
 }
 
 interface ComponentMap {
@@ -65,7 +67,53 @@ function getHookMethods(hook: SolidHookInstance): LiveProps {
     removeHandleEvent: hook.removeHandleEvent.bind(hook),
     upload: hook.upload.bind(hook),
     uploadTo: hook.uploadTo.bind(hook),
+    el: hook.el,
+    liveSocket: (hook as any).liveSocket,
   };
+}
+
+function parseEventHandlers(
+  handlers: Record<string, any>,
+  pushEvent: (event: string, payload?: any, callback?: (reply: any) => void) => void
+): Record<string, (event?: Event) => void> {
+  const result: Record<string, (event?: Event) => void> = {};
+
+  for (const [key, value] of Object.entries(handlers)) {
+    // Normalize event name: "on:click" or "on-click" -> "onClick"
+    const eventName = key
+      .replace(/^on[:-]/, '')
+      .replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+    const handlerName = `on${eventName.charAt(0).toUpperCase()}${eventName.slice(1)}`;
+
+    if (typeof value === 'string') {
+      // Simple string: push event with that name
+      result[handlerName] = () => {
+        pushEvent(value);
+      };
+    } else if (Array.isArray(value)) {
+      // Phoenix JS.ops array format: [["push", {event: "...", value: {...}}], ...]
+      result[handlerName] = () => {
+        for (const op of value) {
+          if (Array.isArray(op) && op.length >= 2) {
+            const [opName, opData] = op;
+            if (opName === 'push' && opData && typeof opData === 'object') {
+              // Phoenix JS.push() format: ["push", {event: "event_name", value: {...}}]
+              pushEvent(opData.event, opData.value || {});
+            }
+          }
+        }
+      };
+    } else if (typeof value === 'object' && value !== null) {
+      // Object with event/payload structure
+      if (value.event) {
+        result[handlerName] = () => {
+          pushEvent(value.event, value.payload || {});
+        };
+      }
+    }
+  }
+
+  return result;
 }
 
 export function getHooks(components: ComponentMap): { SolidHook: ViewHook } {
@@ -99,6 +147,18 @@ export function getHooks(components: ComponentMap): { SolidHook: ViewHook } {
 
       // Apply initial stream diff if present
       applyPatch(props, initialStreamsDiff);
+
+      // Parse and merge event handlers into props
+      const eventHandlersRaw = getAttributeJson(this.el, "data-event-handlers");
+      const eventHandlerProps = parseEventHandlers(eventHandlersRaw, this.pushEvent.bind(this));
+      
+      // Store parsed handlers for updates
+      this._eventHandlers = eventHandlerProps;
+      
+      // Merge event handlers into props
+      for (const [key, handler] of Object.entries(eventHandlerProps)) {
+        setProps(key, handler);
+      }
 
       const isSSR = this.el.hasAttribute("data-ssr");
 
@@ -134,18 +194,37 @@ export function getHooks(components: ComponentMap): { SolidHook: ViewHook } {
           }
         });
 
-        const newPropsAttr = this.el.getAttribute("data-props");
+        // Handle props diff if present (Phase 1.1)
+        const propsDiffAttr = this.el.getAttribute("data-props-diff");
+        if (propsDiffAttr) {
+          const propsDiff = JSON.parse(propsDiffAttr);
+          if (propsDiff && propsDiff.length > 0) {
+            // Apply props diff using JSON patch
+            const patches = propsDiff.map(([op, path, value]: [string, string, any]) => ({
+              op,
+              path,
+              value,
+            }));
+            
+            this._setProps!(produce((draft) => {
+              applyPatch(draft, patches);
+            }));
+          }
+        } else {
+          // Full props update (backward compatibility)
+          const newPropsAttr = this.el.getAttribute("data-props");
 
-        // Parse new props if available
-        const newProps = newPropsAttr ? JSON.parse(newPropsAttr) : {};
+          // Parse new props if available
+          const newProps = newPropsAttr ? JSON.parse(newPropsAttr) : {};
 
-        // Strategy: only update non-stream props individually
-        // Stream props are ONLY updated via applyPatch to preserve accumulation
-        
-        // Update non-stream props individually to avoid affecting stream fields
-        for (const key in newProps) {
-          if (!this._streamKeys!.has(key)) {
-            this._setProps!(key, newProps[key]);
+          // Strategy: only update non-stream props individually
+          // Stream props are ONLY updated via applyPatch to preserve accumulation
+          
+          // Update non-stream props individually to avoid affecting stream fields
+          for (const key in newProps) {
+            if (!this._streamKeys!.has(key)) {
+              this._setProps!(key, newProps[key]);
+            }
           }
         }
 
@@ -156,6 +235,21 @@ export function getHooks(components: ComponentMap): { SolidHook: ViewHook } {
             // applyPatch modifies in-place, which works within produce
             applyPatch(draft, streamsDiff);
           }));
+        }
+
+        // Update event handlers if changed
+        const eventHandlersAttr = this.el.getAttribute("data-event-handlers");
+        if (eventHandlersAttr) {
+          const eventHandlersRaw = JSON.parse(eventHandlersAttr);
+          if (Object.keys(eventHandlersRaw).length > 0) {
+            const eventHandlerProps = parseEventHandlers(eventHandlersRaw, this.pushEvent.bind(this));
+            this._eventHandlers = eventHandlerProps;
+            
+            // Update props with new handlers
+            for (const [key, handler] of Object.entries(eventHandlerProps)) {
+              this._setProps!(key, handler);
+            }
+          }
         }
       }
     },

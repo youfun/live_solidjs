@@ -36,6 +36,8 @@ defmodule LiveSolidjsExamplesWeb.Router do
     live "/advanced-chat", AdvancedChatLive
     live "/switch-language", SwitchLanguageLive
     live "/file-upload", FileUploadLive
+    live "/new-features", NewFeaturesDemo
+    live "/event-handler-demo", EventHandlerDemoLive
   end
 
   # Other scopes may use custom stacks.

@@ -19,6 +19,8 @@ import { Typescript } from "./typescript";
 import AdvancedChat from "./AdvancedChat";
 import { SwitchLanguage } from "./switch-language";
 import Upload from "./file-upload";
+import NewFeaturesDemo from "./NewFeaturesDemo";
+import EventHandlerDemo from "./EventHandlerDemo";
 
 export default {
   Context,
@@ -39,4 +41,6 @@ export default {
   Typescript,
   SwitchLanguage,
   Upload,
+  NewFeaturesDemo,
+  EventHandlerDemo,
 };

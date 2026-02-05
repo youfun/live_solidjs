@@ -16,6 +16,8 @@ export function LiveSolidJSProvider(props: LiveSolidJSProviderProps) {
       removeHandleEvent: props.removeHandleEvent,
       upload: props.upload,
       uploadTo: props.uploadTo,
+      el: props.el,
+      liveSocket: props.liveSocket,
     }}>
       {props.children}
     </LiveSolidJSContext.Provider>
