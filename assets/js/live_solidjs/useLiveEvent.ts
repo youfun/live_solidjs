@@ -1,23 +1,22 @@
-import { onMount, onCleanup } from "solid-js";
-import { useLiveSolidJS } from "./context";
+import { onCleanup } from "solid-js";
 
 /**
- * Subscribe to LiveView server-pushed events.
- * Automatically manages event subscription lifecycle.
- * 
- * @param event - The event name to subscribe to
- * @param callback - Function to call when the event is received
- * 
+ * Subscribe to Phoenix LiveView server-pushed events via standard `phx:` window events.
+ * Uses the native Phoenix push_event/3 protocol — no custom transport.
+ *
+ * @param event - The event name (server calls `push_event(socket, event, payload)`)
+ * @param callback - Function to call with the event payload (from `e.detail`)
+ *
  * @example
  * ```tsx
  * import { useLiveEvent } from "live_solidjs"
- * 
+ *
  * function MyComponent() {
- *   useLiveEvent("notification", (data) => {
- *     console.log("Received:", data)
+ *   useLiveEvent("highlight", (data) => {
+ *     console.log("Highlight item:", data.id)
  *   })
- *   
- *   return <div>Listening for notifications...</div>
+ *
+ *   return <div>Listening for highlights...</div>
  * }
  * ```
  */
@@ -25,22 +24,13 @@ export function useLiveEvent(
   event: string,
   callback: (payload: Record<string, any>) => void
 ): void {
-  let callbackRef: string | undefined;
-  let liveRef: ReturnType<typeof useLiveSolidJS> | null = null;
+  const handler = (e: Event) => {
+    callback((e as CustomEvent).detail);
+  };
 
-  onMount(() => {
-    // Only access context in onMount (client-side only)
-    try {
-      liveRef = useLiveSolidJS();
-      callbackRef = liveRef.handleEvent(event, callback);
-    } catch {
-      // SSR or no context - ignore
-    }
-  });
+  window.addEventListener(`phx:${event}`, handler);
 
   onCleanup(() => {
-    if (callbackRef && liveRef) {
-      liveRef.removeHandleEvent(callbackRef);
-    }
+    window.removeEventListener(`phx:${event}`, handler);
   });
 }

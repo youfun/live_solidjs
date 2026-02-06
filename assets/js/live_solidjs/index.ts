@@ -1,7 +1,7 @@
 export { getHooks } from "./hooks";
 export { useLiveSolidJS, LiveSolidJSProvider } from "./context";
 export { Link } from "./link";
-export { useLiveForm, LiveFormProvider } from "./useLiveForm";
+export { useLiveForm, LiveFormProvider, liveSubmit } from "./useLiveForm";
 export { useLiveUpload } from "./useLiveUpload";
 export { useLiveEvent } from "./useLiveEvent";
 export { useLiveActions } from "./useLiveActions";

@@ -66,6 +66,7 @@ defmodule LiveSolidJS do
 
     use_diff = Map.get(assigns, :"s-diff", Map.get(opts, :diff, Map.get(assigns, :diff, true)))
     once_keys = normalize_once_keys(Map.get(assigns, :"s-once", Map.get(opts, :once, [])))
+    context = Map.get(assigns, :live_solidjs_context, %{})
 
     render_ssr? = init and dead and use_ssr
     use_streams = Enum.any?(assigns, fn {_k, v} -> match?(%LiveStream{}, v) end)
@@ -91,6 +92,7 @@ defmodule LiveSolidJS do
 
     encoded_props_full = Encoder.encode(Map.merge(props, once_props))
     encoded_props = Encoder.encode(props_to_send)
+    encoded_context = Encoder.encode(context)
 
     {props_data, props_diff_data} =
       if use_diff and not (init or dead) do
@@ -110,6 +112,7 @@ defmodule LiveSolidJS do
       |> Map.put(:props_diff, props_diff_data)
       |> Map.put(:props_changed?, props_changed?)
       |> Map.put(:__encoded_props, encoded_props_full)
+      |> Map.put(:context, encoded_context)
       |> Map.put(
         :event_handlers,
         if(handlers_send?, do: Encoder.encode(event_handlers), else: %{})
@@ -128,7 +131,8 @@ defmodule LiveSolidJS do
       event_handlers: handlers_send?,
       slots: slots_changed?,
       ssr_render: render_ssr?,
-      streams_diff: use_streams
+      streams_diff: use_streams,
+      context: key_changed(assigns, :live_solidjs_context)
     }
 
     assigns =
@@ -147,6 +151,7 @@ defmodule LiveSolidJS do
       data-props={if @props, do: "#{json(@props)}", else: nil}
       data-props-once={if @props_once, do: "#{json(@props_once)}", else: nil}
       data-props-diff={if @props_diff, do: "#{json(@props_diff)}", else: nil}
+      data-context={if @context, do: "#{json(@context)}", else: nil}
       data-event-handlers={"#{json(@event_handlers)}"}
       data-streams-diff={"#{json(@streams_diff)}"}
       data-slots={"#{@slots |> Slots.base_encode_64 |> json}"}

@@ -1,40 +1,65 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, cleanup } from "@solidjs/testing-library";
-
-vi.mock("./context", () => ({
-  useLiveSolidJS: vi.fn(),
-}));
-
 import { useLiveEvent } from "./useLiveEvent";
-import { useLiveSolidJS } from "./context";
-
-const mockUseLiveSolidJS = useLiveSolidJS as any;
 
 describe("useLiveEvent", () => {
-  let live: any;
-
-  beforeEach(() => {
+  afterEach(() => {
     cleanup();
-    vi.clearAllMocks();
-
-    live = {
-      handleEvent: vi.fn().mockReturnValue("ref-event"),
-      removeHandleEvent: vi.fn(),
-    };
-    mockUseLiveSolidJS.mockReturnValue(live);
   });
 
-  it("subscribes to event on mount and unsubscribes on unmount", () => {
+  it("subscribes to phx: window event on mount and removes on unmount", () => {
     const handler = vi.fn();
-    
+
     const { unmount } = render(() => {
-      useLiveEvent("my_event", handler);
+      useLiveEvent("highlight", handler);
       return null;
     });
 
-    expect(live.handleEvent).toHaveBeenCalledWith("my_event", handler);
+    const detail = { id: "item-1" };
+    window.dispatchEvent(new CustomEvent("phx:highlight", { detail }));
+
+    expect(handler).toHaveBeenCalledWith(detail);
 
     unmount();
-    expect(live.removeHandleEvent).toHaveBeenCalledWith("ref-event");
+
+    handler.mockClear();
+    window.dispatchEvent(new CustomEvent("phx:highlight", { detail }));
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("supports multiple events independently", () => {
+    const handler1 = vi.fn();
+    const handler2 = vi.fn();
+
+    const { unmount } = render(() => {
+      useLiveEvent("event_a", handler1);
+      useLiveEvent("event_b", handler2);
+      return null;
+    });
+
+    window.dispatchEvent(new CustomEvent("phx:event_a", { detail: { a: 1 } }));
+    expect(handler1).toHaveBeenCalledWith({ a: 1 });
+    expect(handler2).not.toHaveBeenCalled();
+
+    window.dispatchEvent(new CustomEvent("phx:event_b", { detail: { b: 2 } }));
+    expect(handler2).toHaveBeenCalledWith({ b: 2 });
+
+    unmount();
+  });
+
+  it("passes detail payload correctly", () => {
+    const handler = vi.fn();
+
+    const { unmount } = render(() => {
+      useLiveEvent("notify", handler);
+      return null;
+    });
+
+    const payload = { message: "hello", count: 42, nested: { key: "value" } };
+    window.dispatchEvent(new CustomEvent("phx:notify", { detail: payload }));
+
+    expect(handler).toHaveBeenCalledWith(payload);
+
+    unmount();
   });
 });

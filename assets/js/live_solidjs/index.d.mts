@@ -21,6 +21,7 @@ export interface LiveProps {
   uploadTo: (target: string, name: string, files: FileList | File[]) => void;
   el: HTMLElement;
   liveSocket: any;
+  context: Record<string, any>;
 }
 
 export interface LinkProps extends JSX.AnchorHTMLAttributes<HTMLAnchorElement> {

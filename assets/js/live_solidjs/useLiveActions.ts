@@ -1,5 +1,4 @@
 import { onCleanup, onMount } from "solid-js";
-import { useLiveSolidJS } from "./context";
 
 const ACTION_EVENT = "live_solidjs:action";
 
@@ -23,10 +22,19 @@ function isLiveAction(payload: any): payload is LiveAction {
   );
 }
 
+/**
+ * Hook to listen for server-pushed actions.
+ *
+ * Uses the standard `phx:live_solidjs:action` window event.
+ *
+ * @example
+ * ```tsx
+ * const actions = useLiveActions();
+ * actions.on("show_toast", (payload) => toast.success(payload.message));
+ * ```
+ */
 export function useLiveActions(): LiveActions {
   const handlers = new Map<string, Set<(payload: any, action: LiveAction) => void>>();
-  let callbackRef: string | undefined;
-  let liveRef: ReturnType<typeof useLiveSolidJS> | null = null;
 
   const dispatch = (action: LiveAction) => {
     const bucket = handlers.get(action.type);
@@ -50,23 +58,19 @@ export function useLiveActions(): LiveActions {
     };
   };
 
-  onMount(() => {
-    try {
-      liveRef = useLiveSolidJS();
-      callbackRef = liveRef.handleEvent(ACTION_EVENT, (payload: any) => {
-        if (isLiveAction(payload)) {
-          dispatch(payload);
-        }
-      });
-    } catch {
-      // SSR or no context - ignore
+  const windowHandler = (e: Event) => {
+    const payload = (e as CustomEvent).detail;
+    if (isLiveAction(payload)) {
+      dispatch(payload);
     }
+  };
+
+  onMount(() => {
+    window.addEventListener(`phx:${ACTION_EVENT}`, windowHandler);
   });
 
   onCleanup(() => {
-    if (callbackRef && liveRef) {
-      liveRef.removeHandleEvent(callbackRef);
-    }
+    window.removeEventListener(`phx:${ACTION_EVENT}`, windowHandler);
   });
 
   return { on };

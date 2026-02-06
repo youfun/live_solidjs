@@ -141,6 +141,99 @@ defmodule LiveSolidJSTest do
 
       assert props_once == %{"config" => %{"mode" => "prod"}}
     end
+
+    test "re-sends once props when not connected (dead render)" do
+      # socket: nil makes it 'dead'
+      html = render_component(&once_component/1, %{socket: nil})
+      doc = Floki.parse_document!(html)
+      [root] = Floki.find(doc, "[phx-hook='SolidHook']")
+
+      props_once =
+        root
+        |> Floki.attribute("data-props-once")
+        |> List.first()
+        |> Jason.decode!()
+
+      assert props_once == %{"config" => %{"mode" => "prod"}}
+    end
+
+    test "sends once props on initial connected mount" do
+      # Mock a connected socket
+      socket = %Phoenix.LiveView.Socket{transport_pid: self()}
+      # __changed__: nil makes it 'init'
+      html = render_component(&once_component/1, %{socket: socket, __changed__: nil})
+
+      doc = Floki.parse_document!(html)
+      [root] = Floki.find(doc, "[phx-hook='SolidHook']")
+
+      props_once =
+        root
+        |> Floki.attribute("data-props-once")
+        |> List.first()
+        |> Jason.decode!()
+
+      assert props_once == %{"config" => %{"mode" => "prod"}}
+    end
+
+    test "does NOT include s-once props in props_diff even if changed" do
+      socket = %Phoenix.LiveView.Socket{transport_pid: self()}
+
+      # Mock an update where a 'once' prop also changed in assigns
+      assigns = %{
+        socket: socket,
+        __changed__: %{title: true, config: %{mode: "prod"}},
+        title: "New Title",
+        config: %{mode: "dev"}
+      }
+
+      html = render_component(&once_component/1, assigns)
+      doc = Floki.parse_document!(html)
+      [root] = Floki.find(doc, "[phx-hook='SolidHook']")
+
+      diff_attr = Floki.attribute(root, "data-props-diff") |> List.first()
+      diff = if diff_attr, do: Jason.decode!(diff_attr), else: []
+
+      # title should be in diff
+      assert Enum.any?(diff, fn op -> match?(["replace", "/title", "New Title"], op) end)
+
+      # config should NOT be in diff because it's in s-once
+      refute Enum.any?(diff, fn op ->
+               path = Enum.at(op, 1)
+               String.starts_with?(path, "/config")
+             end)
+    end
+
+    test "handles nested components with s-once" do
+      html =
+        render_component(fn assigns ->
+          ~H"""
+          <.solid name="Outer" outer="val1" s-once={[:outer]}>
+            <.solid name="Inner" inner="val2" s-once={[:inner]} />
+          </.solid>
+          """
+        end)
+
+      doc = Floki.parse_document!(html)
+
+      # Find Outer
+      [outer] = Floki.find(doc, "[data-name='Outer']")
+      outer_once = outer |> Floki.attribute("data-props-once") |> List.first() |> Jason.decode!()
+      assert outer_once == %{"outer" => "val1"}
+
+      # Find Inner (it will be in the data-slots attribute of Outer, encoded in base64)
+      slots_attr = Floki.attribute(outer, "data-slots") |> List.first()
+
+      inner_html =
+        slots_attr
+        |> Jason.decode!()
+        |> Map.get("default")
+        |> Base.decode64!()
+
+      inner_doc = Floki.parse_fragment!(inner_html)
+      [inner] = Floki.find(inner_doc, "[data-name='Inner']")
+      inner_once = inner |> Floki.attribute("data-props-once") |> List.first() |> Jason.decode!()
+      assert inner_once == %{"inner" => "val2"}
+    end
   end
 
   describe "slots" do
