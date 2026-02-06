@@ -8,16 +8,21 @@ SolidJS 为 Phoenix LiveView 提供高效的、细粒度响应式的前端框架
 
 ## 核心特性
 
-- ⚡ **端到端响应式** - LiveView 和 SolidJS 之间无缝的双向数据绑定
-- 🔋 **服务端渲染 (SSR)** - 在服务端渲染组件，加快初始页面加载速度
+- ⚡ **端到端响应式** - 基于 JSON Patch 的 Props 差分更新，确保极致的传输效率
+- 🔋 **服务端渲染 (SSR)** - 在服务端渲染组件，加快初始页面加载速度，支持首屏样式预加载
 - 🎯 **细粒度响应式** - 仅更新受影响的 DOM 节点，无虚拟 DOM 开销
 - 🔗 **智能链接组件** - 无全页重载的客户端导航
-- 🚀 **卓越的开发体验** - 使用 Vite 实现快速热模块重载 (HMR)
-- 🎨 **CSS 支持** - 内置 Tailwind 和 PostCSS 支持
-- 🪝 **完整 Hook 访问** - `useLiveSolidJS()` 提供完整的 LiveView 集成
-- 📝 **表单集成** - `useLiveForm()` hook 用于 Ecto changesets 和服务端验证
-- 📡 **Phoenix Streams** - 对实时列表更新的一流支持，具有高效的补丁机制
-- 📁 **文件上传支持** - 通过 `useLiveSolidJS()` hooks 实现的内置文件上传功能
+- 🚀 **卓越的开发体验** - 支持 `~SOLID` Sigil 内联开发，Vite HMR
+- 🪝 **丰富的 Hook 库** - 专用的服务器交互 Hook 集：
+  - `useLiveEvent()`: 订阅服务器推送的事件
+  - `useLiveActions()`: 订阅服务器操作信号
+  - `useEventReply()`: 处理 `pushEvent` 响应，支持加载状态与取消
+  - `useLiveConnection()`: 响应式监控 WebSocket 连接状态
+  - `useLiveNavigation()`: 程序化 LiveView 导航
+- 📝 **表单与上传集成** - `useLiveForm()` (支持 liveSubmit) 与 `useLiveUpload()` 无缝集成
+- 📡 **Phoenix Streams** - 对实时列表更新的一流支持，通过 `applyPatch` 实现局部 DOM 变更
+- 🧱 **性能优化指令** - `s-once` 标记静态属性减少冗余，`s-on:*` 声明式绑定事件处理器
+- 📘 **TypeScript 深度集成** - 为所有 Hook 提供严格类型定义，支持泛型响应处理
 
 ## 文档
 

@@ -1,6 +1,3 @@
-// polyfill recommended by Vite https://vitejs.dev/config/build-options#build-modulepreload
-import "vite/modulepreload-polyfill";
-
 import { DelaySlider } from "./delay-slider";
 import { FlashSonner } from "./flash-sonner";
 import { FormExample } from "./form-example";

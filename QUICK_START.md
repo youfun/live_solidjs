@@ -155,39 +155,87 @@ defmodule MyAppWeb.DemoLive do
 end
 ```
 
-## Using LiveView Hooks
+## Using Specialized Hooks
 
-### Available hooks via `useLiveSolidJS()`:
+In addition to the base `useLiveSolidJS()`, several specialized hooks are available for common tasks:
+
+### Handling Server Events (`useLiveEvent`)
+
+Subscribe to events pushed from the server via `push_event/3`:
 
 ```jsx
-import { useLiveSolidJS } from "live_solidjs";
+import { useLiveEvent } from "live_solidjs";
 
-export function MyComponent(props) {
-  const {
-    pushEvent,        // Send event to LiveView
-    pushEventTo,      // Send event to specific component
-    handleEvent,      // Listen for server events
-    removeHandleEvent,// Remove event listener
-    upload,           // Upload files
-    uploadTo          // Upload files to specific target
-  } = useLiveSolidJS();
+export function NotificationToast() {
+  useLiveEvent("new_message", (payload) => {
+    alert(`New message: ${payload.text}`);
+  });
+  
+  return null;
+}
+```
 
-  // Example: Push event
-  const onClick = () => {
-    pushEvent("button_clicked", { data: "hello" });
-  };
+### Async Operations with Reply (`useEventReply`)
 
-  // Example: Handle server event
-  const ref = handleEvent("server_update", (payload) => {
-    console.log("Received from server:", payload);
+Perfect for tracking loading states and responses from `pushEvent`:
+
+```jsx
+import { useEventReply } from "live_solidjs";
+
+export function UserSearch() {
+  const { data, isLoading, execute } = useEventReply("search_users", {
+    defaultValue: [],
+    updateData: (reply) => reply.users
   });
 
-  // Clean up on destroy
-  onCleanup(() => {
-    removeHandleEvent(ref);
-  });
+  return (
+    <div>
+      <button onClick={() => execute({ query: "John" })} disabled={isLoading()}>
+        Search
+      </button>
+      {isLoading() && <span>Searching...</span>}
+      <ul>
+        <For each={data()}>{(user) => <li>{user.name}</li>}</For>
+      </ul>
+    </div>
+  );
+}
+```
 
-  return <button onClick={onClick}>Click me</button>;
+### Connection Monitoring (`useLiveConnection`)
+
+React to WebSocket connection state changes:
+
+```jsx
+import { useLiveConnection } from "live_solidjs";
+
+export function ConnectionBar() {
+  const { connectionState, isConnected } = useLiveConnection();
+  
+  return (
+    <div class={isConnected() ? "bg-green-100" : "bg-red-100"}>
+      Status: {connectionState()}
+    </div>
+  );
+}
+```
+
+### Programmatic Navigation (`useLiveNavigation`)
+
+Navigate within the LiveView app from within your JS logic:
+
+```jsx
+import { useLiveNavigation } from "live_solidjs";
+
+export function RedirectButton() {
+  const { patch, navigate } = useLiveNavigation();
+  
+  return (
+    <div>
+      <button onClick={() => patch("/current-view?tab=details")}>Patch</button>
+      <button onClick={() => navigate("/other-view")}>Navigate</button>
+    </div>
+  );
 }
 ```
 
@@ -252,28 +300,42 @@ export function Navigation(props) {
 }
 ```
 
-## Working with Slots
+## Advanced Template Features
 
-Pass content to components as children:
+### Inline Components (`~SOLID` Sigil)
+
+You can define SolidJS components directly within your Elixir modules:
 
 ```elixir
-<.solid name="Card" title="My Card">
-  <p>This is the card content</p>
-</.solid>
+~SOLID"""
+import { createSignal } from "solid-js"
+
+export default function Counter(props) {
+  const [count, setCount] = createSignal(props.count || 0)
+  return <button onClick={() => setCount(c => c + 1)}>{count()}</button>
+}
+"""
 ```
 
-In your component, use the special `children` prop:
-```jsx
-export function Card(props) {
-  // children 包含从 LiveView 模板中传入的内容
-  return (
-    <div class="card">
-      <h3>{props.title}</h3>
-      {props.children}
-    </div>
-  );
-}
+### Event Handlers (`s-on:*`)
+
+Bind SolidJS event handlers directly from Elixir templates using the `s-on:*` syntax:
+
+```elixir
+<.solid name="MyComponent" s-on:click="click_event" />
 ```
+
+This will automatically pass an `onClick` prop to your component that pushes the `"click_event"` to the server.
+
+### Static Props Optimization (`s-once`)
+
+For large props that don't need to change after initialization, use `s-once` to reduce WebSocket overhead:
+
+```elixir
+<.solid name="BigDataComponent" s-once={@very_large_map} />
+```
+
+Props marked with `s-once` are only sent during the initial mount and are ignored in subsequent updates.
 
 ## Server-Side Rendering (SSR)
 

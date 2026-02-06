@@ -19,7 +19,7 @@
 | | `useLiveConnection` | ✅ 已完成 | 响应式监控 WebSocket 连接状态 |
 | | `useLiveUpload` | ✅ 已完善 | 完整支持文件上传进度、取消及状态管理 |
 | **开发体验** | 自动组件函数生成 | ✅ 已完成 | 通过 `LiveSolidJS.Component` DSL 声明 Schema |
-| | TypeScript 类型定义 | ✅ 已完善 | `index.d.mts` 涵盖了所有新增 Hook 和功能 |
+| | TypeScript 类型定义 | ✅ 已完善 | `index.d.mts` 涵盖了所有新增 Hook 和功能，并消除了大部分 internal `any` |
 | | 代码生成器 | ✅ 已完成 | `mix live_solidjs.gen` 可快速生成脚手架 |
 | | Vite 插件 | ✅ 已实现 | 支持 SolidJS 的编译与热更新 |
 
@@ -52,6 +52,7 @@
 3.  **Reactive Global Context**: 引入 `live_solidjs_context` 机制。开发者只需在 LiveView 根部定义该 assign，它就会作为响应式 Signal 自动提供给所有后代 SolidJS 组件，彻底解决了深层组件获取全局状态（如 Locale, User）的需求。
 4.  **全自动表单管理**: `useLiveForm` 现在的体验接近原生 LiveView Form。它能自动处理 `phx-change`（映射为 `validate` 事件）和 `phx-submit`（映射为 `submit` 事件），并支持复杂的嵌套路径和自动 input 命名。
 5.  **健壮的 Hook 声明周期**: 修复了 `onCleanup` 必须在响应式根（createRoot/onMount）中注册的问题，确保在 Vitest 和真实浏览器环境下的监听器清理均能可靠运行。
+6.  **TypeScript 严格化重构**: 对前端核心 `hooks.tsx` 和各个 Hook 进行了“去 Any 化”重构。通过显式定义 `PhxSocket`、`LiveSocket` 及 `this` 上下文约束，显著提升了库内部及使用者侧的代码健壮性和 IDE 支持。
 
 ## 📅 后续计划 (Phase 4)
 

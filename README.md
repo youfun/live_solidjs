@@ -8,16 +8,21 @@ SolidJS provides an efficient, fine-grained reactive frontend framework integrat
 
 ## Key Features
 
-- ⚡ **End-To-End Reactivity** - Seamless two-way data binding between LiveView and SolidJS
-- 🔋 **Server-Side Rendering (SSR)** - Render components on the server for faster initial page load
+- ⚡ **End-To-End Reactivity** - JSON Patch-based props diffing for ultimate transmission efficiency
+- 🔋 **Server-Side Rendering (SSR)** - Fast initial load with full SSR and asset preloading support
 - 🎯 **Fine-grained Reactivity** - Only affected DOM nodes update, no virtual DOM overhead
 - 🔗 **Smart Link Component** - Client-side navigation without full page reloads
-- 🚀 **Amazing DX** - Fast HMR (Hot Module Reload) with Vite
-- 🎨 **CSS Support** - Built-in Tailwind and PostCSS support
-- 🪝 **Full Hook Access** - `useLiveSolidJS()` provides complete LiveView integration
-- 📝 **Form Integration** - `useLiveForm()` hook for Ecto changesets and server-side validation
-- 📡 **Phoenix Streams** - First-class support for real-time list updates with efficient patching
-- 📁 **File Upload Support** - Built-in file upload functionality via `useLiveSolidJS()` hooks
+- 🚀 **Amazing DX** - `~SOLID` sigil for inline code, Vite HMR
+- 🪝 **Rich Hooks Library** - Specialized hooks for seamless server interaction:
+  - `useLiveEvent()`: Subscribe to server-pushed events
+  - `useLiveActions()`: Subscribe to server action signals
+  - `useEventReply()`: Handle `pushEvent` replies with reactive state & cancellation
+  - `useLiveConnection()`: Monitor WebSocket connection status
+  - `useLiveNavigation()`: Programmatic LiveView navigation
+- 📝 **Form & Upload Integration** - `useLiveForm()` (with liveSubmit) and `useLiveUpload()` for full-stack tasks
+- 📡 **Phoenix Streams** - First-class support for real-time lists with efficient DOM patching
+- 🧱 **Optimization Directives** - `s-once` for static data optimization and `s-on:*` for declarative events
+- 📘 **Strict TypeScript** - Comprehensive type definitions with generic response support
 
 ## Documentation
 
@@ -110,9 +115,6 @@ mix phx.server  # Vite will automatically start
 ```
 
 For a comprehensive, cross-platform reference (PowerShell ↔ Bash equivalents, shell-detection snippets and additional `watchers` examples) see: [Platform CLI — PowerShell & Bash](./guides/shell-commands.md).
-
-### Streams Support
-Phoenix Streams are fully supported for efficient real-time list updates. See [GEMINI.md - Streams Bug Fix](./live_solidjs_examples/GEMINI.md#important-bug-fix-record) for implementation details.
 
 ### Streams Support
 Phoenix Streams are fully supported for efficient real-time list updates. See [GEMINI.md - Streams Bug Fix](./live_solidjs_examples/GEMINI.md#important-bug-fix-record) for implementation details.

@@ -15,6 +15,7 @@
 //     import "some-package"
 //
 // Include phoenix_html to handle method=PUT/DELETE in forms and buttons.
+import "vite/modulepreload-polyfill";
 import "phoenix_html";
 // Establish Phoenix Socket and LiveView configuration.
 import { Socket } from "phoenix";
