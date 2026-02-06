@@ -139,6 +139,11 @@ defimpl LiveSolidJS.Encoder, for: [Date, Time, NaiveDateTime, DateTime] do
 end
 
 defimpl LiveSolidJS.Encoder, for: Phoenix.HTML.Form do
+  @doc """
+  Encodes a `Phoenix.HTML.Form` into a map.
+
+  This includes form name, values, errors and validity state.
+  """
   def encode(%Phoenix.HTML.Form{} = form, opts) do
     LiveSolidJS.Encoder.encode(
       %{
@@ -151,28 +156,33 @@ defimpl LiveSolidJS.Encoder, for: Phoenix.HTML.Form do
     )
   rescue
     error in [Protocol.UndefinedError] ->
-      error =
-        if Code.ensure_loaded?(Ecto) do
-          case error.value do
-            %Ecto.Association.NotLoaded{} ->
-              Map.update!(error, :description, fn description ->
-                [first | rest] = String.split(description, "\n\n")
+      reraise handle_protocol_error(error), __STACKTRACE__
+  end
 
-                addition = """
-                To prevent this error from happening in forms, you can explicitly encode form using LiveSolidJS.Encoder.encode(form, nillify_not_loaded: true) option.
-                """
+  # Helpers to provide better error messages when Ecto associations are not loaded.
+  # This is common in forms when a relation is accessed but not preloaded.
+  defp handle_protocol_error(error) do
+    if Code.ensure_loaded?(Ecto) do
+      case error.value do
+        %Ecto.Association.NotLoaded{} ->
+          Map.update!(error, :description, &append_ecto_association_hint/1)
 
-                Enum.join([first | [addition | rest]], "\n\n")
-              end)
-
-            _val ->
-              error
-          end
-        else
+        _val ->
           error
-        end
+      end
+    else
+      error
+    end
+  end
 
-      reraise error, __STACKTRACE__
+  defp append_ecto_association_hint(description) do
+    [first | rest] = String.split(description, "\n\n")
+
+    addition = """
+    To prevent this error from happening in forms, you can explicitly encode form using LiveSolidJS.Encoder.encode(form, nillify_not_loaded: true) option.
+    """
+
+    Enum.join([first | [addition | rest]], "\n\n")
   end
 
   defp get_form_validity(%{source: %{valid?: valid}}), do: valid
@@ -209,18 +219,7 @@ defimpl LiveSolidJS.Encoder, for: Phoenix.HTML.Form do
 
         # there are no changes underneath, so we can just use the data
         :error ->
-          case Map.fetch!(source.data, field) do
-            %Ecto.Association.NotLoaded{} = not_loaded ->
-              # I was thinking how to solve this correctly
-              # but for now I think ignoring this is the best option
-              if opts[:nillify_not_loaded], do: nil, else: not_loaded
-
-            %{__meta__: _} = value ->
-              Map.delete(value, :__meta__)
-
-            value ->
-              value
-          end
+          do_get_field_value_fallback(source.data, field, opts)
       end
     end
 
@@ -234,35 +233,38 @@ defimpl LiveSolidJS.Encoder, for: Phoenix.HTML.Form do
           |> Enum.map(&collect_changeset_values(&1, opts))
 
         :error ->
-          case Map.fetch!(source.data, field) do
-            %Ecto.Association.NotLoaded{} = not_loaded ->
-              # let's return nil for not loaded associations
-              if opts[:nillify_not_loaded], do: nil, else: not_loaded
-
-            [%{__meta__: _} | _] = value ->
-              Enum.map(value, &Map.delete(&1, :__meta__))
-
-            value ->
-              value
-          end
+          do_get_field_value_fallback_many(source.data, field, opts)
       end
     end
 
     defp get_field_value(source, field, _type, _opts) do
       Phoenix.HTML.FormData.Ecto.Changeset.input_value(source, %{params: source.params}, field)
+    end
 
-      # # First try to get the value using the standard Phoenix input_value function
-      # case Phoenix.HTML.FormData.Ecto.Changeset.input_value(source, %{params: source.params}, field) do
-      #   nil ->
-      #     # If that returns nil, check if there's a field with [] suffix in params
-      #     # This handles the case where multiple checkbox fields have names like "preferences[]"
-      #     field_with_brackets = "#{field}[]"
-      #     case Map.get(source.params, field_with_brackets) do
-      #       nil -> nil
-      #       value -> value
-      #     end
-      #   value -> value
-      # end
+    defp do_get_field_value_fallback(data, field, opts) do
+      case Map.fetch!(data, field) do
+        %Ecto.Association.NotLoaded{} = not_loaded ->
+          if opts[:nillify_not_loaded], do: nil, else: not_loaded
+
+        %{__meta__: _} = value ->
+          Map.delete(value, :__meta__)
+
+        value ->
+          value
+      end
+    end
+
+    defp do_get_field_value_fallback_many(data, field, opts) do
+      case Map.fetch!(data, field) do
+        %Ecto.Association.NotLoaded{} = not_loaded ->
+          if opts[:nillify_not_loaded], do: nil, else: not_loaded
+
+        [%{__meta__: _} | _] = value ->
+          Enum.map(value, &Map.delete(&1, :__meta__))
+
+        value ->
+          value
+      end
     end
 
     def encode_form_values(%{impl: Phoenix.HTML.FormData.Ecto.Changeset, source: source}, opts) do
@@ -290,43 +292,53 @@ defimpl LiveSolidJS.Encoder, for: Phoenix.HTML.Form do
 
       # Collect errors from nested embedded changesets
       Enum.reduce(changeset.types, errors, fn {field, type_info}, acc ->
-        case type_info do
-          {tag, %{cardinality: :one}} when tag in @relations ->
-            # Single embedded changeset
-            case Map.get(changeset.changes, field) do
-              %Ecto.Changeset{} = embed_changeset ->
-                embed_errors = collect_changeset_errors(embed_changeset)
-                if embed_errors == %{}, do: acc, else: Map.put(acc, field, embed_errors)
-
-              _other ->
-                acc
-            end
-
-          {tag, %{cardinality: :many}} when tag in @relations ->
-            # List of embedded changesets
-            case Map.get(changeset.changes, field) do
-              changesets when is_list(changesets) ->
-                list_errors =
-                  changesets
-                  |> Enum.filter(&(&1.params != nil))
-                  |> Enum.map(fn embed_changeset ->
-                    embed_errors = collect_changeset_errors(embed_changeset)
-                    if embed_errors == %{}, do: nil, else: embed_errors
-                  end)
-
-                # Only include the field if there are any errors in the list
-                if Enum.all?(list_errors, &is_nil/1),
-                  do: acc,
-                  else: Map.put(acc, field, list_errors)
-
-              _other ->
-                acc
-            end
-
-          _ ->
-            acc
-        end
+        do_collect_changeset_errors(acc, changeset, field, type_info)
       end)
+    end
+
+    defp do_collect_changeset_errors(acc, changeset, field, {tag, %{cardinality: :one}})
+         when tag in @relations do
+      case Map.get(changeset.changes, field) do
+        %Ecto.Changeset{} = embed_changeset ->
+          case collect_changeset_errors(embed_changeset) do
+            empty when empty == %{} -> acc
+            embed_errors -> Map.put(acc, field, embed_errors)
+          end
+
+        _other ->
+          acc
+      end
+    end
+
+    defp do_collect_changeset_errors(acc, changeset, field, {tag, %{cardinality: :many}})
+         when tag in @relations do
+      case Map.get(changeset.changes, field) do
+        changesets when is_list(changesets) ->
+          list_errors = do_collect_list_errors(changesets)
+
+          # Only include the field if there are any errors in the list
+          if Enum.all?(list_errors, &is_nil/1),
+            do: acc,
+            else: Map.put(acc, field, list_errors)
+
+        _other ->
+          acc
+      end
+    end
+
+    defp do_collect_changeset_errors(acc, _changeset, _field, _type_info), do: acc
+
+    defp do_collect_list_errors(changesets) do
+      changesets
+      |> Enum.filter(&(&1.params != nil))
+      |> Enum.map(&do_get_changeset_errors_or_nil/1)
+    end
+
+    defp do_get_changeset_errors_or_nil(changeset) do
+      case collect_changeset_errors(changeset) do
+        empty when empty == %{} -> nil
+        errors -> errors
+      end
     end
 
     def encode_form_errors(

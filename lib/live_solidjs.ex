@@ -59,91 +59,30 @@ defmodule LiveSolidJS do
 
   @doc """
   Render a SolidJS component.
+
+  ## Parameters
+    * `assigns` - The Phoenix assigns. Must include `name` of the SolidJS component.
+
+  ## Options (as attributes)
+    * `s-ssr` - Enable/disable SSR (defaults to application config).
+    * `s-diff` - Enable/disable JSON patch diffing (defaults to true).
+    * `s-once` - List of keys to only send on initial render.
+    * `s-debug` - Enable debug logging on the client.
+
+  ## Examples
+
+      <.solid name="Counter" count={@count} />
   """
   def solid(assigns) do
-    init = assigns.__changed__ == nil
-    dead = assigns[:socket] == nil or not LiveView.connected?(assigns[:socket])
+    meta = get_meta(assigns)
+    data = extract_assign_data(assigns, meta.once_keys)
+    props_info = prepare_props(assigns, data, meta)
 
-    use_ssr = Map.get(assigns, :"s-ssr", @ssr_default)
-    use_diff = Map.get(assigns, :"s-diff", true)
-    once_keys = normalize_once_keys(Map.get(assigns, :"s-once", []))
-    context = Map.get(assigns, :live_solidjs_context, %{})
+    assigns = do_prepare_solid_assigns(assigns, meta, data, props_info)
+    assigns = Map.put(assigns, :ssr_render, do_maybe_render_ssr(assigns, meta))
 
-    render_ssr? = init and dead and use_ssr
-    use_streams = Enum.any?(assigns, fn {_k, v} -> match?(%LiveStream{}, v) end)
-
-    {props, _props_changed?} = extract(assigns, :props)
-    {once_props, props} = split_once_props(props, once_keys)
-    props_changed? = props_changed?(assigns, props)
-
-    {event_handlers, handlers_changed?} = extract(assigns, :handlers)
-    {streams, _streams_changed?} = extract(assigns, :streams)
-    {slots, slots_changed?} = extract(assigns, :slots)
-    component_name = Map.get(assigns, :name)
-
-    streams_diff = if use_streams, do: calculate_streams_diff(streams, init or dead), else: []
-
-    props_to_send =
-      if init or dead do
-        Enum.reduce(streams, props, fn {key, _}, acc -> Map.put_new(acc, key, []) end)
-      else
-        stream_keys = Map.keys(streams)
-        Map.drop(props, stream_keys)
-      end
-
-    encoded_props_full = Encoder.encode(Map.merge(props, once_props))
-    encoded_props = Encoder.encode(props_to_send)
-    encoded_context = Encoder.encode(context)
-
-    {props_data, props_diff_data} =
-      if use_diff and not (init or dead) do
-        {nil, calculate_props_diff(props, assigns)}
-      else
-        {encoded_props, nil}
-      end
-
-    handlers_send? = handlers_changed? or init or dead
-
-    assigns =
-      assigns
-      |> Map.put_new(:class, nil)
-      |> Map.put(:__component_name, component_name)
-      |> Map.put(:props, props_data)
-      |> Map.put(:props_once, Encoder.encode(once_props))
-      |> Map.put(:props_diff, props_diff_data)
-      |> Map.put(:props_changed?, props_changed?)
-      |> Map.put(:__encoded_props, encoded_props_full)
-      |> Map.put(:context, encoded_context)
-      |> Map.put(
-        :event_handlers,
-        if(handlers_send?, do: Encoder.encode(event_handlers), else: %{})
-      )
-      |> Map.put(:streams_diff, Enum.map(streams_diff, &prepare_diff/1))
-      |> Map.put(:slots, if(slots_changed?, do: Slots.rendered_slot_map(slots), else: %{}))
-      |> Map.put(:use_diff, use_diff)
-      |> Map.put(:debug, Map.get(assigns, :"s-debug", false))
-
-    assigns = Map.put(assigns, :ssr_render, if(render_ssr?, do: ssr_render(assigns), else: nil))
-
-    computed_changed = %{
-      props: props_data != nil,
-      props_once: init or dead,
-      props_diff: props_diff_data != nil,
-      event_handlers: handlers_send?,
-      slots: slots_changed?,
-      ssr_render: render_ssr?,
-      streams_diff: use_streams,
-      context: key_changed(assigns, :live_solidjs_context)
-    }
-
-    assigns =
-      update_in(assigns.__changed__, fn
-        nil -> nil
-        changed -> for {k, true} <- computed_changed, into: changed, do: {k, true}
-      end)
-
-    component_id = assigns[:id] || id(component_name)
-    assigns = Map.put(assigns, :__component_id, component_id)
+    computed_changed = do_calculate_computed_changed(assigns, meta, data, props_info)
+    assigns = update_changed(assigns, computed_changed)
 
     ~H"""
     <div
@@ -163,6 +102,118 @@ defmodule LiveSolidJS do
       class={@class}
     ><div id={"#{@__component_id}-content"} phx-update="ignore"><%= if is_map(@ssr_render), do: raw(@ssr_render[:html]) %></div></div>
     """
+  end
+
+  defp do_prepare_solid_assigns(assigns, meta, data, props_info) do
+    handlers_send? = data.handlers_changed? or meta.init or meta.dead
+    use_streams = data.streams != %{}
+    streams_diff = if use_streams, do: calculate_streams_diff(data.streams, meta.init or meta.dead), else: []
+    component_id = assigns[:id] || id(meta.component_name)
+
+    assigns
+    |> Map.put_new(:class, nil)
+    |> Map.merge(%{
+      __component_name: meta.component_name,
+      __component_id: component_id,
+      props: props_info.props,
+      props_once: props_info.props_once,
+      props_diff: props_info.props_diff,
+      props_changed?: data.props_changed?,
+      __encoded_props: props_info.encoded_props_full,
+      context: Encoder.encode(meta.context),
+      event_handlers: if(handlers_send?, do: Encoder.encode(data.event_handlers), else: %{}),
+      streams_diff: Enum.map(streams_diff, &prepare_diff/1),
+      slots: if(data.slots_changed?, do: Slots.rendered_slot_map(data.slots), else: %{}),
+      use_diff: meta.use_diff,
+      debug: meta.debug
+    })
+  end
+
+  defp do_maybe_render_ssr(assigns, meta) do
+    if meta.init and meta.dead and meta.use_ssr, do: ssr_render(assigns)
+  end
+
+  defp do_calculate_computed_changed(assigns, meta, data, props_info) do
+    handlers_send? = data.handlers_changed? or meta.init or meta.dead
+
+    %{
+      props: props_info.props != nil,
+      props_once: meta.init or meta.dead,
+      props_diff: props_info.props_diff != nil,
+      event_handlers: handlers_send?,
+      slots: data.slots_changed?,
+      ssr_render: (meta.init and meta.dead and meta.use_ssr),
+      streams_diff: data.streams != %{},
+      context: key_changed(assigns, :live_solidjs_context)
+    }
+  end
+
+  defp get_meta(assigns) do
+    init = assigns.__changed__ == nil
+    dead = assigns[:socket] == nil or not LiveView.connected?(assigns[:socket])
+
+    %{
+      init: init,
+      dead: dead,
+      use_ssr: Map.get(assigns, :"s-ssr", @ssr_default),
+      use_diff: Map.get(assigns, :"s-diff", true),
+      once_keys: normalize_once_keys(Map.get(assigns, :"s-once", [])),
+      context: Map.get(assigns, :live_solidjs_context, %{}),
+      component_name: Map.get(assigns, :name),
+      debug: Map.get(assigns, :"s-debug", false)
+    }
+  end
+
+  defp extract_assign_data(assigns, once_keys) do
+    {props, _} = extract(assigns, :props)
+    {once_props, props} = split_once_props(props, once_keys)
+    {event_handlers, handlers_changed?} = extract(assigns, :handlers)
+    {streams, _} = extract(assigns, :streams)
+    {slots, slots_changed?} = extract(assigns, :slots)
+
+    %{
+      props: props,
+      once_props: once_props,
+      props_changed?: props_changed?(assigns, props),
+      event_handlers: event_handlers,
+      handlers_changed?: handlers_changed?,
+      streams: streams,
+      slots: slots,
+      slots_changed?: slots_changed?
+    }
+  end
+
+  defp prepare_props(assigns, data, meta) do
+    %{props: props, once_props: once_props, streams: streams} = data
+    %{init: init, dead: dead, use_diff: use_diff} = meta
+
+    props_to_send =
+      if init or dead do
+        Enum.reduce(streams, props, fn {key, _}, acc -> Map.put_new(acc, key, []) end)
+      else
+        Map.drop(props, Map.keys(streams))
+      end
+
+    {props_data, props_diff_data} =
+      if use_diff and not (init or dead) do
+        {nil, calculate_props_diff(props, assigns)}
+      else
+        {Encoder.encode(props_to_send), nil}
+      end
+
+    %{
+      props: props_data,
+      props_once: Encoder.encode(once_props),
+      props_diff: props_diff_data,
+      encoded_props_full: Encoder.encode(Map.merge(props, once_props))
+    }
+  end
+
+  defp update_changed(assigns, computed_changed) do
+    update_in(assigns.__changed__, fn
+      nil -> nil
+      changed -> for {k, true} <- computed_changed, into: changed, do: {k, true}
+    end)
   end
 
   @doc """
@@ -334,11 +385,7 @@ defmodule LiveSolidJS do
     stream.inserts
     |> Enum.reverse()
     |> Enum.reduce(patches, fn entry, patches ->
-      {dom_id, at, item, limit, update_only} =
-        case entry do
-          {dom_id, at, item, limit} -> {dom_id, at, item, limit, false}
-          {dom_id, at, item, limit, update_only} -> {dom_id, at, item, limit, update_only}
-        end
+      {dom_id, at, item, limit, update_only} = do_parse_stream_entry(entry)
 
       item = Map.put(Encoder.encode(item), :__dom_id, dom_id)
 
@@ -361,6 +408,11 @@ defmodule LiveSolidJS do
     |> Enum.reverse()
   end
 
+  defp do_parse_stream_entry({dom_id, at, item, limit}), do: {dom_id, at, item, limit, false}
+
+  defp do_parse_stream_entry({dom_id, at, item, limit, update_only}),
+    do: {dom_id, at, item, limit, update_only}
+
   # Compress the diff for network transfer
   defp prepare_diff(%{op: op, path: p, value: value}), do: [op, p, value]
 
@@ -372,55 +424,48 @@ defmodule LiveSolidJS do
   # For complex values (maps, lists), uses Jsonpatch.diff to find minimal changes.
   # Uses LiveSolidJS.Encoder to safely encode structs before diffing.
   defp calculate_props_diff(props, %{__changed__: changed}) do
-    # For simple types: changed[k] == true
-    # For complex types: changed[k] is the old value
     props
-    |> Enum.flat_map(fn {k, new_value} ->
-      case changed[k] do
-        nil ->
-          []
-
-        # For simple types, generate replace operation
-        true ->
-          [%{op: "replace", path: "/#{k}", value: Encoder.encode(new_value)}]
-
-        # For complex types which didn't change type, use Jsonpatch to find minimal diff
-        old_value ->
-          old_encoded = Encoder.encode(old_value)
-          new_encoded = Encoder.encode(new_value)
-
-          if is_map(old_encoded) and is_map(new_encoded) do
-            Jsonpatch.diff(old_encoded, new_encoded)
-            |> Enum.map(fn op ->
-              %{op: op_to_string(op), path: "/#{k}#{op.path}", value: extract_value(op)}
-            end)
-          else
-            [%{op: "replace", path: "/#{k}", value: new_encoded}]
-          end
-      end
-    end)
-    # let's add a harmless test operation to ensure we never have the same diff as before
-    |> then(fn
-      [] ->
-        nil
-
-      diff ->
-        Enum.map(
-          [%{op: "test", path: "", value: :rand.uniform(10_000_000)} | diff],
-          &prepare_diff/1
-        )
-    end)
+    |> Enum.flat_map(fn {k, new_value} -> do_calculate_field_diff(k, new_value, changed[k]) end)
+    |> do_finalize_diff()
   end
 
   defp calculate_props_diff(_props, _assigns), do: nil
 
-  defp op_to_string(%Jsonpatch.Operation.Add{}), do: "add"
-  defp op_to_string(%Jsonpatch.Operation.Replace{}), do: "replace"
-  defp op_to_string(%Jsonpatch.Operation.Remove{}), do: "remove"
-  defp op_to_string(%Jsonpatch.Operation.Move{}), do: "move"
-  defp op_to_string(%Jsonpatch.Operation.Copy{}), do: "copy"
-  defp op_to_string(%Jsonpatch.Operation.Test{}), do: "test"
+  defp do_calculate_field_diff(_k, _new_value, nil), do: []
 
-  defp extract_value(%Jsonpatch.Operation.Remove{}), do: nil
-  defp extract_value(op), do: Map.get(op, :value)
+  defp do_calculate_field_diff(k, new_value, true) do
+    [%{op: "replace", path: "/#{k}", value: Encoder.encode(new_value)}]
+  end
+
+  defp do_calculate_field_diff(k, new_value, old_value) do
+    old_encoded = Encoder.encode(old_value)
+    new_encoded = Encoder.encode(new_value)
+
+    if is_map(old_encoded) and is_map(new_encoded) do
+      Jsonpatch.diff(old_encoded, new_encoded)
+      |> Enum.map(fn op ->
+        %{op: do_op_to_string(op), path: "/#{k}#{op.path}", value: do_extract_value(op)}
+      end)
+    else
+      [%{op: "replace", path: "/#{k}", value: new_encoded}]
+    end
+  end
+
+  defp do_finalize_diff([]), do: nil
+
+  defp do_finalize_diff(diff) do
+    # Add a harmless test operation to ensure we never have the same diff as before
+    [%{op: "test", path: "", value: :rand.uniform(10_000_000)} | diff]
+    |> Enum.map(&prepare_diff/1)
+  end
+
+  defp do_op_to_string(%Jsonpatch.Operation.Add{}), do: "add"
+  defp do_op_to_string(%Jsonpatch.Operation.Replace{}), do: "replace"
+  defp do_op_to_string(%Jsonpatch.Operation.Remove{}), do: "remove"
+  defp do_op_to_string(%Jsonpatch.Operation.Move{}), do: "move"
+  defp do_op_to_string(%Jsonpatch.Operation.Copy{}), do: "copy"
+  defp do_op_to_string(%Jsonpatch.Operation.Test{}), do: "test"
+
+  defp do_extract_value(%Jsonpatch.Operation.Remove{}), do: nil
+  defp do_extract_value(op), do: Map.get(op, :value)
 end
