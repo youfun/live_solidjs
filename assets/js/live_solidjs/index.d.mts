@@ -50,6 +50,20 @@ export function useLiveEvent(
   callback: (payload: Record<string, any>) => void
 ): void;
 
+// useLiveActions - Subscribe to server action signals
+export interface LiveAction {
+  type: string;
+  id?: string | null;
+  payload?: any;
+  timestamp: number;
+}
+
+export interface LiveActions {
+  on: (type: string, handler: (payload: any, action: LiveAction) => void) => () => void;
+}
+
+export function useLiveActions(): LiveActions;
+
 // useEventReply - Handle pushEvent responses
 export interface UseEventReplyOptions<T> {
   defaultValue?: T | null;

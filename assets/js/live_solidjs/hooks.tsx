@@ -24,6 +24,7 @@ interface SolidHookInstance extends ViewHook {
   _setProps?: SetStoreFunction<Record<string, any>>;
   _props?: Record<string, any>;
   _streamKeys?: Set<string>;
+  _onceKeys?: Set<string>;
   _eventHandlers?: Record<string, Function>;
   _dispose?: () => void;
   liveSocket?: any;
@@ -45,6 +46,16 @@ function getDiff(el: HTMLElement, attributeName: string): Operation[] {
     path,
     value,
   }));
+}
+
+function getOnceProps(el: HTMLElement): Record<string, any> {
+  return getAttributeJson(el, "data-props-once") || {};
+}
+
+function isOncePath(path: string, onceKeys?: Set<string>): boolean {
+  if (!onceKeys || onceKeys.size === 0) return false;
+  const [, key] = path.split("/");
+  return Boolean(key) && onceKeys.has(key);
 }
 
 function getSlots(el: HTMLElement): Record<string, () => JSX.Element> {
@@ -179,6 +190,8 @@ export function getHooks(components: ComponentMap): { SolidHook: ViewHook } {
       this._Component = components[componentName];
 
       const initialProps = getAttributeJson(this.el, "data-props");
+      const onceProps = getOnceProps(this.el);
+      this._onceKeys = new Set(Object.keys(onceProps));
       const hookMethods = getHookMethods(this);
 
       if (debug) {
@@ -200,8 +213,9 @@ export function getHooks(components: ComponentMap): { SolidHook: ViewHook } {
 
       // ✅ Merge event handlers, named slots, and children into initial props
       const propsWithHandlers = { 
-        ...initialProps, 
-        ...eventHandlerProps, 
+        ...initialProps,
+        ...onceProps,
+        ...eventHandlerProps,
         ...namedSlots,
         children: children || []
       };
@@ -295,10 +309,13 @@ export function getHooks(components: ComponentMap): { SolidHook: ViewHook } {
               path,
               value,
             }));
-            
-            this._setProps!(produce((draft) => {
-              applyPatch(draft, patches);
-            }));
+            const filteredPatches = patches.filter(patch => !isOncePath(patch.path, this._onceKeys));
+
+            if (filteredPatches.length > 0) {
+              this._setProps!(produce((draft) => {
+                applyPatch(draft, filteredPatches);
+              }));
+            }
           }
         } else {
           // Full props update (backward compatibility)
@@ -316,7 +333,7 @@ export function getHooks(components: ComponentMap): { SolidHook: ViewHook } {
           
           // Update non-stream props individually to avoid affecting stream fields
           for (const key in newProps) {
-            if (!this._streamKeys!.has(key)) {
+            if (!this._streamKeys!.has(key) && !this._onceKeys?.has(key)) {
               this._setProps!(key, newProps[key]);
             }
           }

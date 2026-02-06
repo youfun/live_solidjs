@@ -87,8 +87,11 @@ defmodule LiveSolidJS.Test do
         |> Floki.find("[phx-hook='SolidHook']")
         |> find_component!(opts)
 
+      props = Jason.decode!(attr(solid, "data-props") || "{}")
+      props_once = Jason.decode!(attr(solid, "data-props-once") || "{}")
+
       %{
-        props: Jason.decode!(attr(solid, "data-props")),
+        props: Map.merge(props, props_once),
         component: attr(solid, "data-name"),
         id: attr(solid, "id"),
         slots: extract_base64_slots(attr(solid, "data-slots")),

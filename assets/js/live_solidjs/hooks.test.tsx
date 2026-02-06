@@ -221,6 +221,46 @@ describe("getHooks", () => {
       expect((hookContext as any)._props.message).toBe("Updated");
     });
 
+    it("should preserve s-once props during full updates", () => {
+      const element = createMockElement({
+        "data-name": "MockComponent",
+        "data-props": JSON.stringify({ message: "Initial" }),
+        "data-props-once": JSON.stringify({ config: "v1" }),
+        "data-streams-diff": JSON.stringify([]),
+      });
+
+      const hookContext = createMockHookContext(element);
+      hooks.SolidHook.mounted?.call(hookContext);
+
+      element.setAttribute("data-props", JSON.stringify({ message: "Updated", config: "v2" }));
+      element.setAttribute("data-streams-diff", JSON.stringify([]));
+      hooks.SolidHook.updated?.call(hookContext);
+
+      expect((hookContext as any)._props.message).toBe("Updated");
+      expect((hookContext as any)._props.config).toBe("v1");
+    });
+
+    it("should ignore s-once keys in diff patches", () => {
+      const element = createMockElement({
+        "data-name": "MockComponent",
+        "data-props": JSON.stringify({ message: "Initial" }),
+        "data-props-once": JSON.stringify({ config: "v1" }),
+        "data-streams-diff": JSON.stringify([]),
+      });
+
+      const hookContext = createMockHookContext(element);
+      hooks.SolidHook.mounted?.call(hookContext);
+
+      element.setAttribute(
+        "data-props-diff",
+        JSON.stringify([["replace", "/config", "v2"]])
+      );
+      element.setAttribute("data-streams-diff", JSON.stringify([]));
+      hooks.SolidHook.updated?.call(hookContext);
+
+      expect((hookContext as any)._props.config).toBe("v1");
+    });
+
     it("should not update stream props directly", () => {
       // First mount with stream
       const element = createMockElement({
