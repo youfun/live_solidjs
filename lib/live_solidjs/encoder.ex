@@ -75,6 +75,24 @@ defprotocol LiveSolidJS.Encoder do
 
   @doc """
   Encodes a value to one of the primitive types.
+
+  ## Examples
+
+      iex> LiveSolidJS.Encoder.encode(123)
+      123
+
+      iex> LiveSolidJS.Encoder.encode("hello")
+      "hello"
+
+      iex> LiveSolidJS.Encoder.encode([1, 2, 3])
+      [1, 2, 3]
+
+      iex> LiveSolidJS.Encoder.encode(%{foo: "bar"})
+      %{foo: "bar"}
+
+      iex> date = ~D[2023-01-01]
+      iex> LiveSolidJS.Encoder.encode(date)
+      "2023-01-01"
   """
   @spec encode(t, opts) :: any()
   def encode(value, opts \\ [])

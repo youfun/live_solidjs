@@ -61,7 +61,7 @@ defmodule LiveSolidJS.Component do
     quote do
       @live_solidjs_schema unquote(Macro.escape(schema))
 
-      def __live_solidjs_schema__() do
+      def __live_solidjs_schema__ do
         @live_solidjs_schema
       end
     end
@@ -172,6 +172,18 @@ defmodule LiveSolidJS.Component do
 
   @doc """
   Returns the schema for a component module using the DSL.
+
+  ## Examples
+
+      iex> defmodule TestComp do
+      ...>   use LiveSolidJS.Component
+      ...>   prop :title, :string, required: true
+      ...> end
+      iex> schema = LiveSolidJS.Component.schema(TestComp)
+      iex> schema.component
+      TestComp
+      iex> schema.props.title.type
+      :string
   """
   @spec schema(module()) :: map()
   def schema(module) when is_atom(module) do

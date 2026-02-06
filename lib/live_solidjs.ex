@@ -6,11 +6,11 @@ defmodule LiveSolidJS do
   use Phoenix.Component
   import Phoenix.HTML
 
+  alias LiveSolidJS.Encoder
+  alias LiveSolidJS.Slots
+  alias LiveSolidJS.SSR
   alias Phoenix.LiveView
   alias Phoenix.LiveView.LiveStream
-  alias LiveSolidJS.SSR
-  alias LiveSolidJS.Slots
-  alias LiveSolidJS.Encoder
 
   require Logger
 
@@ -22,6 +22,11 @@ defmodule LiveSolidJS do
 
   The payload follows the standardized action protocol:
   `%{"type" => type, "id" => id, "payload" => payload, "timestamp" => unix_ms}`.
+
+  ## Examples
+
+      iex> socket = %Phoenix.LiveView.Socket{}
+      iex> %Phoenix.LiveView.Socket{} = LiveSolidJS.push_action(socket, "my_event", %{foo: "bar"})
   """
   @spec push_action(Phoenix.LiveView.Socket.t(), String.t(), map() | list() | nil) ::
           Phoenix.LiveView.Socket.t()
@@ -160,6 +165,49 @@ defmodule LiveSolidJS do
     """
   end
 
+  @doc """
+  Define inline SolidJS component code using the ~SOLID sigil.
+
+  This sigil writes the SolidJS component code to a file and renders it.
+  The component file is created in `assets/js/solid/_build/` directory.
+
+  ## Example
+
+      defmodule MyAppWeb.CounterLive do
+        use MyAppWeb, :live_view
+        import LiveSolidJS
+
+        def render(assigns) do
+          ~SOLID\"\"\"
+          import { createSignal } from "solid-js"
+
+          export default function Counter(props) {
+            const [count, setCount] = createSignal(props.count || 0)
+            return <button onClick={() => setCount(c => c + 1)}>{count()}</button>
+          }
+          \"\"\"
+        end
+      end
+  """
+  defmacro sigil_SOLID({:<<>>, _meta, [string]}, []) do
+    caller = __CALLER__
+
+    # Generate component path based on module name
+    module_name = caller.module |> Module.split() |> Enum.join("_")
+    path = "./assets/js/solid/_build/#{module_name}.tsx"
+
+    # Write the component file at compile time
+    with :ok <- File.mkdir_p(Path.dirname(path)) do
+      File.write!(path, string)
+    end
+
+    name = "_build/#{module_name}"
+
+    quote do
+      LiveSolidJS.solid(Map.merge(var!(assigns), %{name: unquote(name)}))
+    end
+  end
+
   defp normalize_once_keys(value) do
     value
     |> List.wrap()
@@ -199,73 +247,6 @@ defmodule LiveSolidJS do
     end
   end
 
-  @doc """
-
-  Define inline SolidJS component code using the ~SOLID sigil.
-
-
-
-  This sigil writes the SolidJS component code to a file and renders it.
-
-  The component file is created in `assets/js/solid/_build/` directory.
-
-
-
-  ## Example
-
-
-
-      defmodule MyAppWeb.CounterLive do
-
-        use MyAppWeb, :live_view
-
-        import LiveSolidJS
-
-
-
-        def render(assigns) do
-
-          ~SOLID\"\"\"
-
-          import { createSignal } from "solid-js"
-
-
-
-          export default function Counter(props) {
-
-            const [count, setCount] = createSignal(props.count || 0)
-
-            return <button onClick={() => setCount(c => c + 1)}>{count()}</button>
-
-          }
-
-          \"\"\"
-
-        end
-
-      end
-
-  """
-
-  defmacro sigil_SOLID({:<<>>, _meta, [string]}, []) do
-    caller = __CALLER__
-
-    # Generate component path based on module name
-    module_name = caller.module |> Module.split() |> Enum.join("_")
-    path = "./assets/js/solid/_build/#{module_name}.tsx"
-
-    # Write the component file at compile time
-    with :ok <- File.mkdir_p(Path.dirname(path)) do
-      File.write!(path, string)
-    end
-
-    name = "_build/#{module_name}"
-
-    quote do
-      LiveSolidJS.solid(Map.merge(var!(assigns), %{name: unquote(name)}))
-    end
-  end
-
   defp extract(assigns, type) do
     Enum.reduce(assigns, {%{}, false}, fn {key, value}, {acc, changed} ->
       case normalize_key(key, value) do
@@ -286,7 +267,6 @@ defmodule LiveSolidJS do
   defp normalize_key(key, val) when is_atom(key), do: key |> to_string() |> normalize_key(val)
 
   # Check for event handler attributes (s-on:event_name)
-
   defp normalize_key("s-on:" <> _event_name, _val), do: :handlers
 
   defp normalize_key(_key, _val), do: :props
@@ -296,47 +276,35 @@ defmodule LiveSolidJS do
   defp key_changed(%{__changed__: changed}, key), do: changed[key] != nil
 
   defp ssr_render(assigns) do
-    try do
-      name = Map.get(assigns, :name)
+    name = Map.get(assigns, :name)
 
-      # Use pre-encoded props (handles case where props is nil due to diff mode)
+    # Use pre-encoded props (handles case where props is nil due to diff mode)
+    encoded_props = assigns[:__encoded_props] || Encoder.encode(assigns[:props] || %{})
 
-      encoded_props = assigns[:__encoded_props] || Encoder.encode(assigns[:props] || %{})
-
-      SSR.render(name, encoded_props, assigns.slots)
-    rescue
-      SSR.NotConfigured ->
-        nil
-    end
+    SSR.render(name, encoded_props, assigns.slots)
+  rescue
+    SSR.NotConfigured ->
+      nil
   end
 
   defp json(data), do: Jason.encode!(data, escape: :html_safe)
 
   defp id(name) do
     # a small trick to avoid collisions of IDs but keep them consistent across dead and live render
-
     # id(name) is called only once during the whole LiveView lifecycle because it's not using any assigns
-
     number = Process.get(:live_solidjs_counter, 1)
-
     Process.put(:live_solidjs_counter, number + 1)
-
     "#{name}-#{number}"
   end
 
   # Generates JSON patch operations for LiveStream changes
-
   # Handles insertions and deletions for Phoenix LiveView streams
-
   defp calculate_streams_diff(streams, initial)
 
   defp calculate_streams_diff(streams, true) do
     # for initial render, we want to reset all streams, and then apply the diffs
-
     init = Enum.map(streams, fn {k, _} -> %{op: "replace", path: "/#{k}", value: []} end)
-
     diffs = Enum.flat_map(streams, fn {k, stream} -> generate_stream_patches(k, stream) end)
-
     init ++ diffs
   end
 
@@ -347,26 +315,22 @@ defmodule LiveSolidJS do
   end
 
   # Generates JSON patch operations for LiveStream changes
-
   defp generate_stream_patches(stream_name, %LiveStream{} = stream) do
     patches = []
 
     # Handle reset operation first
-
     patches =
       if stream.reset?,
         do: [%{op: "replace", path: "/#{stream_name}", value: []} | patches],
         else: patches
 
     # Handle deletions second
-
     patches =
       Enum.reduce(stream.deletes, patches, fn dom_id, patches ->
         [%{op: "remove", path: "/#{stream_name}/$#{dom_id}"} | patches]
       end)
 
     # Handle insertions third, but reversed
-
     stream.inserts
     |> Enum.reverse()
     |> Enum.reduce(patches, fn entry, patches ->
@@ -398,26 +362,18 @@ defmodule LiveSolidJS do
   end
 
   # Compress the diff for network transfer
-
   defp prepare_diff(%{op: op, path: p, value: value}), do: [op, p, value]
 
   defp prepare_diff(%{op: op, path: p}), do: [op, p]
 
   # Calculates minimal JSON Patch operations for changed props only.
-
   # Uses Phoenix LiveView's __changed__ tracking to identify what props have changed.
-
   # For simple values, generates direct replace operations.
-
   # For complex values (maps, lists), uses Jsonpatch.diff to find minimal changes.
-
   # Uses LiveSolidJS.Encoder to safely encode structs before diffing.
-
   defp calculate_props_diff(props, %{__changed__: changed}) do
     # For simple types: changed[k] == true
-
     # For complex types: changed[k] is the old value
-
     props
     |> Enum.flat_map(fn {k, new_value} ->
       case changed[k] do
@@ -425,15 +381,12 @@ defmodule LiveSolidJS do
           []
 
         # For simple types, generate replace operation
-
         true ->
           [%{op: "replace", path: "/#{k}", value: Encoder.encode(new_value)}]
 
         # For complex types which didn't change type, use Jsonpatch to find minimal diff
-
         old_value ->
           old_encoded = Encoder.encode(old_value)
-
           new_encoded = Encoder.encode(new_value)
 
           if is_map(old_encoded) and is_map(new_encoded) do
@@ -446,9 +399,7 @@ defmodule LiveSolidJS do
           end
       end
     end)
-
     # let's add a harmless test operation to ensure we never have the same diff as before
-
     |> then(fn
       [] ->
         nil
@@ -464,18 +415,12 @@ defmodule LiveSolidJS do
   defp calculate_props_diff(_props, _assigns), do: nil
 
   defp op_to_string(%Jsonpatch.Operation.Add{}), do: "add"
-
   defp op_to_string(%Jsonpatch.Operation.Replace{}), do: "replace"
-
   defp op_to_string(%Jsonpatch.Operation.Remove{}), do: "remove"
-
   defp op_to_string(%Jsonpatch.Operation.Move{}), do: "move"
-
   defp op_to_string(%Jsonpatch.Operation.Copy{}), do: "copy"
-
   defp op_to_string(%Jsonpatch.Operation.Test{}), do: "test"
 
   defp extract_value(%Jsonpatch.Operation.Remove{}), do: nil
-
   defp extract_value(op), do: Map.get(op, :value)
 end

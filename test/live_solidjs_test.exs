@@ -6,11 +6,12 @@ defmodule LiveSolidJSTest do
   import Phoenix.LiveViewTest
 
   alias LiveSolidJS.Test
-  alias Phoenix.LiveView.TagEngine
-  alias Phoenix.LiveView.Socket
   alias Phoenix.HTML.Safe
+  alias Phoenix.LiveView.Socket
+  alias Phoenix.LiveView.TagEngine
 
   doctest LiveSolidJS
+  doctest LiveSolidJS.Encoder
 
   describe "basic component rendering" do
     def simple_component(assigns) do

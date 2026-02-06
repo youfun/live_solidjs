@@ -1,5 +1,6 @@
 defmodule LiveSolidJS.ComponentSchemaTest do
   use ExUnit.Case, async: true
+  doctest LiveSolidJS.Component
 
   defmodule ExampleComponent do
     use LiveSolidJS.Component
