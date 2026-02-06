@@ -106,9 +106,14 @@ defmodule LiveSolidJS do
       end)
 
     # It's important to not add extra `\n` in the inner div or it will break hydration
+    # Generate a stable ID for the component
+    component_id = assigns[:id] || id(component_name)
+    
+    assigns = Map.put(assigns, :__component_id, component_id)
+    
     ~H"""
     <div
-      id={assigns[:id] || id(@__component_name)}
+      id={@__component_id}
       data-name={@__component_name}
       data-props={if @props, do: "#{json(@props)}", else: nil}
       data-props-diff={if @props_diff, do: "#{json(@props_diff)}", else: nil}
@@ -118,7 +123,7 @@ defmodule LiveSolidJS do
       data-ssr={is_map(@ssr_render)}
       phx-hook="SolidHook"
       class={@class}
-    ><div id={"#{assigns[:id] || id(@__component_name)}-content"} phx-update="ignore"><%= if is_map(@ssr_render), do: raw(@ssr_render[:html]) %></div></div>
+    ><div id={"#{@__component_id}-content"} phx-update="ignore"><%= if is_map(@ssr_render), do: raw(@ssr_render[:html]) %></div></div>
     """
   end
 

@@ -23,8 +23,7 @@ defmodule LiveSolidjsExamplesWeb.Router do
     get "/simple-props", PageController, :simple_props
     get "/typescript", PageController, :typescript
 
-    live "/live-counter", LiveCounter
-    live "/context", LiveContext
+    live "/counter-demos", CounterDemosLive
     live "/log-list", LiveLogList
     live "/flash-sonner", LiveFlashSonner
     live "/ssr", LiveSSR
@@ -37,7 +36,6 @@ defmodule LiveSolidjsExamplesWeb.Router do
     live "/switch-language", SwitchLanguageLive
     live "/file-upload", FileUploadLive
     live "/new-features", NewFeaturesDemo
-    live "/event-handler-demo", EventHandlerDemoLive
   end
 
   # Other scopes may use custom stacks.

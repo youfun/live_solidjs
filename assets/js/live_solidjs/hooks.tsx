@@ -162,23 +162,25 @@ export function getHooks(components: ComponentMap): { SolidHook: ViewHook } {
 
       const isSSR = this.el.hasAttribute("data-ssr");
 
-      const tree = getComponentTree(
-        this._Component!,
-        props,
-        hookMethods,
-        getChildren(this),
-      );
-
       // Find or create the render target (the inner div with phx-update="ignore")
       let renderTarget = this.el.querySelector('[phx-update="ignore"]') as HTMLElement;
       if (!renderTarget) {
         renderTarget = this.el;
       }
 
+      // ✅ Create component tree as a function to be called inside render/hydrate
+      // This ensures the tree is created within the reactive context
+      const createTree = () => getComponentTree(
+        this._Component!,
+        props,
+        hookMethods,
+        getChildren(this),
+      );
+
       if (isSSR) {
-        this._dispose = hydrate(() => tree, renderTarget);
+        this._dispose = hydrate(createTree, renderTarget);
       } else {
-        this._dispose = render(() => tree, renderTarget);
+        this._dispose = render(createTree, renderTarget);
       }
     },
 
@@ -196,7 +198,8 @@ export function getHooks(components: ComponentMap): { SolidHook: ViewHook } {
 
         // Handle props diff if present (Phase 1.1)
         const propsDiffAttr = this.el.getAttribute("data-props-diff");
-        if (propsDiffAttr) {
+        
+        if (propsDiffAttr && propsDiffAttr !== "null") {
           const propsDiff = JSON.parse(propsDiffAttr);
           if (propsDiff && propsDiff.length > 0) {
             // Apply props diff using JSON patch
@@ -237,20 +240,10 @@ export function getHooks(components: ComponentMap): { SolidHook: ViewHook } {
           }));
         }
 
-        // Update event handlers if changed
-        const eventHandlersAttr = this.el.getAttribute("data-event-handlers");
-        if (eventHandlersAttr) {
-          const eventHandlersRaw = JSON.parse(eventHandlersAttr);
-          if (Object.keys(eventHandlersRaw).length > 0) {
-            const eventHandlerProps = parseEventHandlers(eventHandlersRaw, this.pushEvent.bind(this));
-            this._eventHandlers = eventHandlerProps;
-            
-            // Update props with new handlers
-            for (const [key, handler] of Object.entries(eventHandlerProps)) {
-              this._setProps!(key, handler);
-            }
-          }
-        }
+        // Note: Event handlers are only set once during mount.
+        // They don't need to be updated on every render since they are 
+        // functions that call pushEvent, which doesn't change.
+        // Updating them on every render would cause infinite loops.
       }
     },
 

@@ -52,7 +52,20 @@ export function useEventReply<T = any>(
   options: UseEventReplyOptions<T> = {}
 ): UseEventReplyReturn<T> {
   const { defaultValue = null, updateData = (reply) => reply } = options;
-  const live = useLiveSolidJS();
+  
+  // Store live reference, will be populated on first use (client-side only)
+  let liveRef: ReturnType<typeof useLiveSolidJS> | null = null;
+  
+  const getLive = () => {
+    if (!liveRef) {
+      try {
+        liveRef = useLiveSolidJS();
+      } catch {
+        return null;
+      }
+    }
+    return liveRef;
+  };
 
   const [data, setData] = createSignal<T | null>(defaultValue);
   const [isLoading, setIsLoading] = createSignal(false);
@@ -63,6 +76,10 @@ export function useEventReply<T = any>(
   let pendingReject: ((reason?: any) => void) | null = null;
 
   const execute = (payload?: Record<string, any>): Promise<any> => {
+    const live = getLive();
+    if (!live) {
+      return Promise.reject(new Error("LiveSolidJS context not available"));
+    }
     if (isLoading()) {
       console.warn(`Event "${event}" is already executing. Call cancel() first if you want to start a new execution.`);
       return Promise.reject(new Error(`Event "${event}" is already executing`));

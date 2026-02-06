@@ -39,12 +39,30 @@ export interface UseLiveNavigationReturn {
  * ```
  */
 export function useLiveNavigation(): UseLiveNavigationReturn {
-  const live = useLiveSolidJS();
+  // Store live reference, will be populated on first use (client-side only)
+  let liveRef: ReturnType<typeof useLiveSolidJS> | null = null;
+  
+  const getLive = () => {
+    if (!liveRef) {
+      try {
+        liveRef = useLiveSolidJS();
+      } catch {
+        return null;
+      }
+    }
+    return liveRef;
+  };
 
   const patch = (
     to: string | Record<string, string>,
     options: NavigationOptions = {}
   ) => {
+    const live = getLive();
+    if (!live) {
+      console.warn("LiveSolidJS context not available");
+      return;
+    }
+    
     const liveSocket = live.liveSocket;
     if (!liveSocket) {
       console.warn("LiveSocket not available");
@@ -67,6 +85,12 @@ export function useLiveNavigation(): UseLiveNavigationReturn {
   };
 
   const navigate = (to: string, options: NavigationOptions = {}) => {
+    const live = getLive();
+    if (!live) {
+      console.warn("LiveSolidJS context not available");
+      return;
+    }
+    
     const liveSocket = live.liveSocket;
     if (!liveSocket) {
       console.warn("LiveSocket not available");

@@ -29,13 +29,34 @@ export interface UseLiveConnectionReturn {
  * ```
  */
 export function useLiveConnection(): UseLiveConnectionReturn {
-  const live = useLiveSolidJS();
-  const [connectionState, setConnectionState] = createSignal<ConnectionState>("connecting");
+  // ✅ 延迟初始化，避免在 SSR 时创建 signal
+  let connectionState: Accessor<ConnectionState>;
+  let setConnectionState: (value: ConnectionState) => void;
+  
+  // 在客户端环境中初始化
+  if (typeof window !== "undefined") {
+    const signal = createSignal<ConnectionState>("connecting");
+    connectionState = signal[0];
+    setConnectionState = signal[1];
+  } else {
+    // SSR 环境：返回默认值
+    connectionState = () => "closed" as ConnectionState;
+    setConnectionState = () => {};
+  }
 
   const isConnected = () => connectionState() === "open";
 
   onMount(() => {
-    const liveSocket = live.liveSocket;
+    // Only access context in onMount (client-side only)
+    let live: ReturnType<typeof useLiveSolidJS> | null = null;
+    try {
+      live = useLiveSolidJS();
+    } catch {
+      setConnectionState("closed");
+      return;
+    }
+
+    const liveSocket = live?.liveSocket;
     if (!liveSocket) {
       setConnectionState("closed");
       return;

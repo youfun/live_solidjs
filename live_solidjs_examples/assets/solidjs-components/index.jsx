@@ -1,8 +1,6 @@
 // polyfill recommended by Vite https://vitejs.dev/config/build-options#build-modulepreload
 import "vite/modulepreload-polyfill";
 
-import { Context } from "./context";
-import { Counter } from "./counter";
 import { DelaySlider } from "./delay-slider";
 import { FlashSonner } from "./flash-sonner";
 import { FormExample } from "./form-example";
@@ -20,11 +18,9 @@ import AdvancedChat from "./AdvancedChat";
 import { SwitchLanguage } from "./switch-language";
 import Upload from "./file-upload";
 import NewFeaturesDemo from "./NewFeaturesDemo";
-import EventHandlerDemo from "./EventHandlerDemo";
+import CounterDemos from "./CounterDemos";
 
 export default {
-  Context,
-  Counter,
   DelaySlider,
   FlashSonner,
   FormExample,
@@ -42,5 +38,5 @@ export default {
   SwitchLanguage,
   Upload,
   NewFeaturesDemo,
-  EventHandlerDemo,
+  CounterDemos,
 };

@@ -25,16 +25,22 @@ export function useLiveEvent(
   event: string,
   callback: (payload: Record<string, any>) => void
 ): void {
-  const live = useLiveSolidJS();
   let callbackRef: string | undefined;
+  let liveRef: ReturnType<typeof useLiveSolidJS> | null = null;
 
   onMount(() => {
-    callbackRef = live.handleEvent(event, callback);
+    // Only access context in onMount (client-side only)
+    try {
+      liveRef = useLiveSolidJS();
+      callbackRef = liveRef.handleEvent(event, callback);
+    } catch {
+      // SSR or no context - ignore
+    }
   });
 
   onCleanup(() => {
-    if (callbackRef) {
-      live.removeHandleEvent(callbackRef);
+    if (callbackRef && liveRef) {
+      liveRef.removeHandleEvent(callbackRef);
     }
   });
 }
