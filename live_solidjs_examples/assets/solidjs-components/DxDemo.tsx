@@ -1,17 +1,47 @@
-import { useLiveSolidJS, useLiveForm, useLiveActions, liveSubmit } from "live_solidjs";
-import { Show, For, createSignal } from "solid-js";
+import { useLiveSolidJS, useLiveForm, useLiveActions, liveSubmit, Form } from "live_solidjs";
+import { Show, For, createSignal, createEffect } from "solid-js";
 
 // Register directive
 const _ = liveSubmit;
 
-export default function DxDemo(props) {
+interface Notification {
+  type: 'success' | 'error' | 'info';
+  msg: string;
+  details?: string[];
+}
+
+interface UserForm {
+  name: string;
+  bio: string;
+  address: {
+    city: string;
+    street: string;
+  };
+  tags: string[];
+}
+
+interface DxDemoProps {
+  user_form: Form<UserForm>;
+  cities: string[];
+  server_count: number;
+}
+
+export default function DxDemo(props: DxDemoProps) {
   const { context } = useLiveSolidJS();
   const actions = useLiveActions();
-  const form = useLiveForm(() => props.user_form, {
+  const form = useLiveForm<UserForm>(() => props.user_form, {
+    changeEvent: "validate",
     submitEvent: "save_user"
   });
 
-  const [notification, setNotification] = createSignal(null);
+  // Debug: Monitor form data from server
+  createEffect(() => {
+    if (props.user_form?.errors) {
+      console.log("[DxDemo] Form Errors from server:", props.user_form.errors);
+    }
+  });
+
+  const [notification, setNotification] = createSignal<Notification | null>(null);
 
   // Listen for imperative actions from server
   actions.on("notify", (payload) => {
@@ -31,10 +61,23 @@ export default function DxDemo(props) {
       {/* 1. Notification Area */}
       <Show when={notification()}>
         {(n) => (
-          <div class={`fixed top-4 right-4 z-50 p-4 rounded-xl shadow-2xl animate-in fade-in slide-in-from-right duration-300 ${n().type === 'success' ? 'bg-emerald-600 text-white' : 'bg-indigo-600 text-white'}`}>
-            <div class="flex items-center gap-3">
-              <span class="text-2xl">✅</span>
-              <span class="font-bold">{n().msg}</span>
+          <div class={`fixed top-4 right-4 z-50 p-4 rounded-xl shadow-2xl animate-in fade-in slide-in-from-right duration-300 border border-white/20 
+            ${n().type === 'success' ? 'bg-emerald-600 text-white' : 
+              n().type === 'error' ? 'bg-rose-600 text-white' : 'bg-indigo-600 text-white'}`}>
+            <div class="flex items-start gap-3">
+              <span class="text-2xl mt-0.5">
+                {n().type === 'success' ? '✅' : n().type === 'error' ? '❌' : 'ℹ️'}
+              </span>
+              <div>
+                <span class="font-bold block">{n().msg}</span>
+                <Show when={n().details}>
+                  <ul class="mt-1 text-xs opacity-90 list-disc list-inside">
+                    <For each={n().details}>
+                      {(detail) => <li>{detail}</li>}
+                    </For>
+                  </ul>
+                </Show>
+              </div>
             </div>
           </div>
         )}
@@ -63,37 +106,82 @@ export default function DxDemo(props) {
 
       {/* 3. Enhanced Complex Form */}
       <section class="p-6 bg-white rounded-2xl border border-gray-100 shadow-sm">
-        <h2 class="text-xl font-bold mb-2 flex items-center gap-3">
-          <span class="p-2 bg-blue-100 rounded-xl text-blue-600">📝</span>
-          Enhanced Complex Form
-        </h2>
-        <p class="text-xs text-gray-400 mb-6 font-medium">Automatic naming: <code>user[address][city]</code>, <code>user[tags][]</code></p>
+        <div class="flex justify-between items-center mb-6">
+          <div>
+            <h2 class="text-xl font-bold flex items-center gap-3">
+              <span class="p-2 bg-blue-100 rounded-xl text-blue-600">📝</span>
+              Enhanced Complex Form
+            </h2>
+            <p class="text-xs text-gray-400 mt-1 font-medium">Automatic naming: <code>user[address][city]</code>, <code>user[tags][]</code></p>
+          </div>
+          <div class="px-3 py-1 bg-amber-50 border border-amber-100 rounded-lg flex items-center gap-2">
+            <span class="relative flex h-2 w-2">
+              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+              <span class="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+            </span>
+            <span class="text-[10px] font-bold text-amber-700 uppercase tracking-tight">Real-time Server Validation</span>
+          </div>
+        </div>
         
         <form use:liveSubmit={form} class="space-y-6">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Simple Field */}
             <div class="space-y-1">
-              <label class="block text-sm font-bold text-gray-700">User Name</label>
+              <div class="flex justify-between">
+                <label class="block text-sm font-bold text-gray-700 uppercase text-[10px] tracking-wider text-gray-400">User Name</label>
+                <span class="text-[9px] font-bold text-gray-300 uppercase">min 3 chars</span>
+              </div>
               <input 
                 {...form.field("name").inputAttrs()} 
-                class={`w-full px-4 py-2 border rounded-xl focus:ring-4 focus:outline-none transition-all ${!form.field("name").isValid() ? 'border-red-300 bg-red-50 focus:ring-red-100' : 'border-gray-200 focus:border-blue-500 focus:ring-blue-50'}`}
+                placeholder="Try 2 characters..."
+                class={`w-full px-4 py-3 border rounded-xl focus:ring-4 focus:outline-none transition-all ${(form.field("name").isTouched() || form.field("name").isDirty()) && !form.field("name").isValid() ? 'border-red-500 bg-red-50 focus:ring-red-100' : 'border-gray-200 focus:border-indigo-500 focus:ring-indigo-50'}`}
               />
-              <Show when={!form.field("name").isValid()}>
-                <p class="text-[10px] text-red-500 font-bold">{form.field("name").errorMessage()}</p>
+              <Show when={(form.field("name").isTouched() || form.field("name").isDirty()) && !form.field("name").isValid()}>
+                <p class="text-xs text-red-600 font-bold flex items-center gap-1 animate-in fade-in slide-in-from-top-1">
+                  <span class="w-1 h-1 bg-red-600 rounded-full"></span>
+                  {form.field("name").errorMessage()}
+                </p>
               </Show>
             </div>
 
             {/* Nested Field */}
             <div class="space-y-1">
-              <label class="block text-sm font-bold text-gray-700">City (Nested: address.city)</label>
+              <div class="flex justify-between">
+                <label class="block text-sm font-bold text-gray-700 uppercase text-[10px] tracking-wider text-gray-400">City (Nested)</label>
+                <span class="text-[9px] font-bold text-gray-300 uppercase">Required</span>
+              </div>
               <input 
                 {...form.field("address.city").inputAttrs()} 
-                class={`w-full px-4 py-2 border rounded-xl focus:ring-4 focus:outline-none transition-all ${!form.field("address.city").isValid() ? 'border-red-300 bg-red-50 focus:ring-red-100' : 'border-gray-200 focus:border-blue-500 focus:ring-blue-50'}`}
+                placeholder="Try clearing this..."
+                class={`w-full px-4 py-3 border rounded-xl focus:ring-4 focus:outline-none transition-all ${(form.field("address.city").isTouched() || form.field("address.city").isDirty()) && !form.field("address.city").isValid() ? 'border-red-500 bg-red-50 focus:ring-red-100' : 'border-gray-200 focus:border-indigo-500 focus:ring-indigo-50'}`}
               />
-              <Show when={!form.field("address.city").isValid()}>
-                <p class="text-[10px] text-red-500 font-bold">{form.field("address.city").errorMessage()}</p>
+              <Show when={(form.field("address.city").isTouched() || form.field("address.city").isDirty()) && !form.field("address.city").isValid()}>
+                <p class="text-xs text-red-600 font-bold flex items-center gap-1 animate-in fade-in slide-in-from-top-1">
+                  <span class="w-1 h-1 bg-red-600 rounded-full"></span>
+                  {form.field("address.city").errorMessage()}
+                </p>
               </Show>
             </div>
+          </div>
+
+          {/* Bio Field (Large) */}
+          <div class="space-y-1">
+            <div class="flex justify-between">
+              <label class="block text-sm font-bold text-gray-700 uppercase text-[10px] tracking-wider text-gray-400">Bio (Long text validation)</label>
+              <span class="text-[9px] font-bold text-gray-300 uppercase">min 5 chars</span>
+            </div>
+            <textarea 
+              {...form.field("bio").inputAttrs()} 
+              placeholder="Try writing something short..."
+              rows="2"
+              class={`w-full px-4 py-3 border rounded-xl focus:ring-4 focus:outline-none transition-all ${(form.field("bio").isTouched() || form.field("bio").isDirty()) && !form.field("bio").isValid() ? 'border-red-500 bg-red-50 focus:ring-red-100' : 'border-gray-200 focus:border-indigo-500 focus:ring-indigo-50'}`}
+            />
+            <Show when={(form.field("bio").isTouched() || form.field("bio").isDirty()) && !form.field("bio").isValid()}>
+              <p class="text-xs text-red-600 font-bold flex items-center gap-1">
+                <span class="w-1 h-1 bg-red-600 rounded-full"></span>
+                {form.field("bio").errorMessage()}
+              </p>
+            </Show>
           </div>
 
           {/* Field Array */}

@@ -145,7 +145,7 @@ export interface FormField<T> {
   isValid: Accessor<boolean>;
   isDirty: Accessor<boolean>;
   isTouched: Accessor<boolean>;
-  inputAttrs: Accessor<JSX.InputHTMLAttributes<HTMLInputElement>>;
+  inputAttrs: Accessor<any>;
   onInput: (e: Event | T) => void;
   onBlur: () => void;
   _options: FieldOptions;
@@ -200,7 +200,7 @@ export function liveSubmit(el: HTMLFormElement, formAccessor: Accessor<UseLiveFo
   
   const handleSubmit = (e: Event) => {
     e.preventDefault();
-    form.submit();
+    form.submit().catch(err => console.error("[LiveSolidJS] Form submission failed:", err));
   };
 
   el.addEventListener("submit", handleSubmit);
@@ -279,12 +279,26 @@ export function useLiveForm<T extends object>(
     const data = prepareData(values);
     
     return new Promise((resolve) => {
+      let hasResolved = false;
+      const safetyTimeout = setTimeout(() => {
+        if (!hasResolved) {
+          hasResolved = true;
+          console.warn(`[LiveSolidJS] Validation request '${targetEvent}' timed out on client`);
+          resolve({ timeout: true });
+        }
+      }, 5000); // 5s failsafe
+
       if (live) {
         live.pushEvent(targetEvent, { [getFormProp().name]: data }, (result: any) => {
-          resolve(result);
+          if (!hasResolved) {
+            hasResolved = true;
+            clearTimeout(safetyTimeout);
+            resolve(result);
+          }
         });
       } else {
         console.warn("LiveSolidJS context not available");
+        clearTimeout(safetyTimeout);
         resolve(null);
       }
     });
@@ -313,7 +327,7 @@ export function useLiveForm<T extends object>(
         setCurrentValues(produce(s => {
             setValueByPath(s, keys, newValue);
         }));
-        debouncedSendChanges();
+        debouncedSendChanges().catch(err => console.error("[LiveSolidJS] Validation error:", err));
     };
 
     const fieldErrors = createMemo(() => {
@@ -334,7 +348,7 @@ export function useLiveForm<T extends object>(
 
     const onInput = (e: Event | V) => {
       let newValue: V;
-      if (e && typeof e === "object" && "target" in (e as any)) {
+      if (e instanceof Event) {
         newValue = (e.target as any).value as V;
       } else {
         newValue = e as V;
@@ -344,7 +358,7 @@ export function useLiveForm<T extends object>(
 
     const isMultiCheckboxValue = createMemo(() => options.type === "checkbox" && Array.isArray(fieldValue()));
 
-    const fieldInputAttrs = createMemo<JSX.InputHTMLAttributes<HTMLInputElement>>(() => {
+    const fieldInputAttrs = createMemo<any>(() => {
         const baseAttrs = {
             name: `${getFormProp().name}[${path}]`,
             id: fieldId,
@@ -438,7 +452,7 @@ export function useLiveForm<T extends object>(
 
     const updateArray = (newArray: V[]) => {
         setCurrentValues(produce(s => setValueByPath(s, keys, newArray)));
-        return debouncedSendChanges();
+        return debouncedSendChanges().catch(err => console.error("[LiveSolidJS] Validation error in array:", err));
     };
 
     const fieldArray: FormFieldArray<V> = {
@@ -511,14 +525,28 @@ export function useLiveForm<T extends object>(
     if (live) {
       const data = prepareData(unwrap(currentValues));
       return new Promise<Form<T>>((resolve) => {
-        live.pushEvent(submitEvent, { [getFormProp().name]: data }, (result: any) => {
-          if (result && result.reset) {
-            setTimeout(() => {
-                setInitialValues(reconcile(currentValues));
-                reset();
-            }, 0);
+        let hasResolved = false;
+        const safetyTimeout = setTimeout(() => {
+          if (!hasResolved) {
+            hasResolved = true;
+            console.warn(`[LiveSolidJS] Form submission '${submitEvent}' timed out on client`);
+            resolve({ timeout: true } as any);
           }
-          resolve(result);
+        }, 10000); // 10s for submit
+
+        live.pushEvent(submitEvent, { [getFormProp().name]: data }, (result: any) => {
+          if (!hasResolved) {
+            hasResolved = true;
+            clearTimeout(safetyTimeout);
+            
+            if (result && result.reset) {
+              setTimeout(() => {
+                  setInitialValues(reconcile(currentValues));
+                  reset();
+              }, 0);
+            }
+            resolve(result);
+          }
         });
       });
     } else {

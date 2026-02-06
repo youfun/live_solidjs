@@ -63,6 +63,7 @@ defmodule LiveSolidjsExamplesWeb.DxDemoLive do
         cities={@cities} 
         server_count={@count}
         s-once={[:cities]} 
+        s-debug={true}
       />
     </div>
     """
@@ -74,17 +75,42 @@ defmodule LiveSolidjsExamplesWeb.DxDemoLive do
 
   def handle_event("validate", %{"user" => params}, socket) do
     # params structure: %{"name" => ..., "address" => %{"city" => ...}, "tags" => [...]}
+    require Logger
+    Logger.debug("Validating user params: #{inspect(params)}")
     socket = assign_form(socket, params)
     {:noreply, socket}
   end
 
   def handle_event("save_user", %{"user" => params}, socket) do
-    Process.sleep(400)
-    socket = 
-      socket 
-      |> push_action("notify", %{msg: "User '#{params["name"]}' saved successfully!", type: "success"})
+    # Validate again on submit
+    form = validate_user(params)
     
-    {:noreply, socket}
+    if form.valid do
+      Process.sleep(400)
+      socket = 
+        socket 
+        |> push_action("notify", %{msg: "User '#{params["name"]}' saved successfully!", type: "success"})
+      {:noreply, socket}
+    else
+      # Extract flat list of error messages for the notification
+      error_details = 
+        form.errors 
+        |> Enum.flat_map(fn 
+          {_field, messages} when is_list(messages) -> messages
+          {_field, nested} when is_map(nested) -> Enum.flat_map(nested, fn {_, msgs} -> msgs end)
+          _ -> []
+        end)
+
+      socket = 
+        socket
+        |> assign(:form, form)
+        |> push_action("notify", %{
+          msg: "Validation failed!", 
+          type: "error", 
+          details: error_details
+        })
+      {:noreply, socket}
+    end
   end
 
   def handle_event("test_action", _params, socket) do
@@ -97,6 +123,11 @@ defmodule LiveSolidjsExamplesWeb.DxDemoLive do
   end
 
   defp assign_form(socket, params) do
+    form = validate_user(params)
+    assign(socket, :form, form)
+  end
+
+  defp validate_user(params) do
     errors = 
       %{}
       |> check_length(params, "name", 3)
@@ -104,21 +135,21 @@ defmodule LiveSolidjsExamplesWeb.DxDemoLive do
 
     # Nested error example
     errors = if get_in(params, ["address", "city"]) == "", 
-      do: Map.put(errors, :address, %{city: ["City is required"]}), 
+      do: Map.put(errors, "address", %{city: ["City is required"]}), 
       else: errors
 
-    form = %{
+    %{
       name: "user",
       values: params,
       errors: errors,
       valid: Enum.empty?(errors)
     }
-    assign(socket, :form, form)
   end
 
   defp check_length(errors, params, key, min) do
     if String.length(params[key] || "") < min do
-      Map.put(errors, String.to_existing_atom(key), ["Too short (min #{min})"])
+      # SECURITY: Use string keys directly. Never use String.to_atom on user input.
+      Map.put(errors, key, ["Too short (min #{min})"])
     else
       errors
     end
