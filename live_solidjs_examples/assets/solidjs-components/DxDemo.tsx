@@ -19,6 +19,13 @@ export default function DxDemo(props) {
     setTimeout(() => setNotification(null), 3000);
   });
 
+  actions.on("scroll_to_bottom", (payload) => {
+    window.scrollTo({ 
+      top: document.documentElement.scrollHeight, 
+      behavior: payload.smooth ? 'smooth' : 'auto' 
+    });
+  });
+
   return (
     <div class="space-y-8 pb-12">
       {/* 1. Notification Area */}

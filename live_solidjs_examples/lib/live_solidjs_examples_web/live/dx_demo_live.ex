@@ -47,6 +47,12 @@ defmodule LiveSolidjsExamplesWeb.DxDemoLive do
           >
             Server Counter: <%= @count %>
           </button>
+          <button 
+            phx-click="test_action" 
+            class="px-4 py-2 bg-amber-500 text-white rounded-lg hover:bg-amber-600 shadow-sm transition-all active:scale-95"
+          >
+            Scroll to Bottom
+          </button>
           <.link navigate="/" class="text-indigo-600 hover:underline font-medium">Back Home</.link>
         </div>
       </div>
@@ -78,6 +84,15 @@ defmodule LiveSolidjsExamplesWeb.DxDemoLive do
       socket 
       |> push_action("notify", %{msg: "User '#{params["name"]}' saved successfully!", type: "success"})
     
+    {:noreply, socket}
+  end
+
+  def handle_event("test_action", _params, socket) do
+    socket = 
+      socket
+      |> push_action("notify", %{msg: "Scroll to bottom triggered!", type: "info"})
+      |> push_action("scroll_to_bottom", %{smooth: true})
+
     {:noreply, socket}
   end
 

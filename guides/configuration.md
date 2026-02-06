@@ -16,7 +16,7 @@ config :live_solidjs,
   ssr_module: nil,
 
   # 默认 SSR 行为
-  # 可以通过组件的 ssr={true|false} 覆盖
+  # 可以通过组件的 s-ssr={true|false} 覆盖
   ssr: true,
 
   # Vite 开发服务器 URL
@@ -194,7 +194,7 @@ config :live_solidjs,
 SSR 的应用方式很智能：
 - **运行于**：初始页面加载（dead renders）
 - **跳过**：Live 导航和 WebSocket 更新
-- **可禁用**：通过 `ssr={false}` 按组件禁用
+- **可禁用**：通过 `s-ssr={false}` 按组件禁用
 
 这样你可以获得 SSR 的 SEO 和性能优势，而不会在实时更新期间产生开销。
 
@@ -204,10 +204,10 @@ SSR 的应用方式很智能：
 
 ```elixir
 <!-- 强制启用此组件的 SSR -->
-<.solid name="CriticalContent" ssr={true} />
+<.solid name="CriticalContent" s-ssr={true} />
 
 <!-- 禁用客户端专用 widget 的 SSR -->
-<.solid name="InteractiveChart" ssr={false} />
+<.solid name="InteractiveChart" s-ssr={false} />
 
 <!-- 使用全局默认值 -->
 <.solid name="RegularComponent" />

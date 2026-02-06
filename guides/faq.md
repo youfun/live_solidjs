@@ -61,7 +61,7 @@ SSR (Server-Side Rendering) provides multiple benefits:
 **Important notes**:
 - SSR only runs during "dead" rendering (no socket)
 - Not needed during live navigation
-- Can be disabled per component: `ssr={false}`
+- Can be disabled per component: `s-ssr={false}`
 
 ### Can I nest SolidJS components within SolidJS components?
 
@@ -130,7 +130,7 @@ config :live_solidjs, ssr: false
 Or disable per component:
 
 ```elixir
-<.solid name="Counter" count={@count} ssr={false} />
+<.solid name="Counter" count={@count} s-ssr={false} />
 ```
 
 ## Performance and Best Practices

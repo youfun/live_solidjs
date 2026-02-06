@@ -80,7 +80,7 @@ SSR（服务端渲染）提供多个好处：
 **重要说明**：
 - SSR 仅在"dead"渲染期间运行（无 socket）
 - 在 live 导航期间不需要
-- 可以按组件禁用：`ssr={false}`
+- 可以按组件禁用：`s-ssr={false}`
 
 ### 我可以在 SolidJS 组件内嵌套 SolidJS 组件吗？
 
@@ -152,7 +152,7 @@ config :live_solidjs, ssr: false
 或按组件禁用：
 
 ```elixir
-<.solid name="Counter" count={@count} ssr={false} />
+<.solid name="Counter" count={@count} s-ssr={false} />
 ```
 
 ## 性能和最佳实践

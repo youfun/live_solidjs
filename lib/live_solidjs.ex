@@ -59,13 +59,9 @@ defmodule LiveSolidJS do
     init = assigns.__changed__ == nil
     dead = assigns[:socket] == nil or not LiveView.connected?(assigns[:socket])
 
-    opts = Map.get(assigns, :solid_opts, %{})
-
-    use_ssr =
-      Map.get(assigns, :"s-ssr", Map.get(opts, :ssr, Map.get(assigns, :ssr, @ssr_default)))
-
-    use_diff = Map.get(assigns, :"s-diff", Map.get(opts, :diff, Map.get(assigns, :diff, true)))
-    once_keys = normalize_once_keys(Map.get(assigns, :"s-once", Map.get(opts, :once, [])))
+    use_ssr = Map.get(assigns, :"s-ssr", @ssr_default)
+    use_diff = Map.get(assigns, :"s-diff", true)
+    once_keys = normalize_once_keys(Map.get(assigns, :"s-once", []))
     context = Map.get(assigns, :live_solidjs_context, %{})
 
     render_ssr? = init and dead and use_ssr
@@ -120,7 +116,7 @@ defmodule LiveSolidJS do
       |> Map.put(:streams_diff, Enum.map(streams_diff, &prepare_diff/1))
       |> Map.put(:slots, if(slots_changed?, do: Slots.rendered_slot_map(slots), else: %{}))
       |> Map.put(:use_diff, use_diff)
-      |> Map.put(:debug, Map.get(assigns, :"s-debug", Map.get(opts, :debug, false)))
+      |> Map.put(:debug, Map.get(assigns, :"s-debug", false))
 
     assigns = Map.put(assigns, :ssr_render, if(render_ssr?, do: ssr_render(assigns), else: nil))
 
@@ -280,7 +276,7 @@ defmodule LiveSolidJS do
   end
 
   defp normalize_key(key, _val)
-       when key in ~w(id class ssr diff name socket __changed__ __given__ solid_opts s-ssr s-diff s-debug s-once)a,
+       when key in ~w(id class name socket __changed__ __given__ s-ssr s-diff s-debug s-once)a,
        do: :special
 
   defp normalize_key(_key, [%{__slot__: _}]), do: :slots

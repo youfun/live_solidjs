@@ -108,7 +108,7 @@ Demonstrates local state management and communication with LiveView:
 ```elixir
 def render(assigns) do
   ~H"""
-  <.solid name="Counter" count={@count} socket={@socket} ssr={true} />
+  <.solid name="Counter" count={@count} socket={@socket} s-ssr={true} />
   """
 end
 
@@ -232,7 +232,7 @@ const { pushEvent } = useLiveSolidJS();
 Enable SSR for faster initial page loads:
 
 ```elixir
-<.solid name="MyComponent" prop="value" ssr={true} />
+<.solid name="MyComponent" prop="value" s-ssr={true} />
 ```
 
 ## Roadmap

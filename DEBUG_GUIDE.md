@@ -55,7 +55,7 @@ end
 
 ### 调试过程
 1. **前端日志**：添加 `createEffect(() => console.log(props.count))`，发现只触发一次。
-2. **禁用 Diff**：在 `.solid` 组件上设置 `diff={false}` 后，更新恢复正常。这证实了问题出在 Diff 机制。
+2. **禁用 Diff**：在 `.solid` 组件上设置 `s-diff={false}` 后，更新恢复正常。这证实了问题出在 Diff 机制。
 3. **后端日志**：在 `live_solidjs.ex` 的 `calculate_props_diff` 中添加日志，发现：
    ```elixir
    ❌ Diff failed: [%Jsonpatch.Operation.Replace{path: "/count", value: 9}]
@@ -127,7 +127,7 @@ const [props, setProps] = createStore(propsWithHandlers);
 ### 1. 遇到 props 不更新
 - 检查组件是否正确使用了 props（避免解构 `const { count } = props`）
 - 在组件中添加 `createEffect(() => console.log(props.count))` 确认是否收到更新
-- 尝试设置 `diff={false}` 排除 Diff 机制问题
+- 尝试设置 `s-diff={false}` 排除 Diff 机制问题
 
 ### 2. 遇到事件不触发
 - 检查 `hooks.tsx` 中的 `parseEventHandlers` 日志

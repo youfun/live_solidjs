@@ -105,7 +105,7 @@ defmodule LiveSolidJSTest do
   describe "SSR behavior" do
     def ssr_component(assigns) do
       ~H"""
-      <.solid name="MyComponent" ssr={false} />
+      <.solid name="MyComponent" s-ssr={false} />
       """
     end
 
