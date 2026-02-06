@@ -19,6 +19,7 @@ import { SwitchLanguage } from "./switch-language";
 import Upload from "./file-upload";
 import NewFeaturesDemo from "./NewFeaturesDemo";
 import CounterDemos from "./CounterDemos";
+import DxDemo from "./DxDemo";
 
 export default {
   DelaySlider,
@@ -39,4 +40,5 @@ export default {
   Upload,
   NewFeaturesDemo,
   CounterDemos,
+  DxDemo,
 };

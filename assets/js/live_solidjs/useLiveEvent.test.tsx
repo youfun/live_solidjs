@@ -1,18 +1,15 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, cleanup } from "@solidjs/testing-library";
+import { createRoot } from "solid-js";
 import { useLiveEvent } from "./useLiveEvent";
 
 describe("useLiveEvent", () => {
-  afterEach(() => {
-    cleanup();
-  });
-
   it("subscribes to phx: window event on mount and removes on unmount", () => {
     const handler = vi.fn();
 
-    const { unmount } = render(() => {
+    let dispose: any;
+    createRoot((d) => {
+      dispose = d;
       useLiveEvent("highlight", handler);
-      return null;
     });
 
     const detail = { id: "item-1" };
@@ -20,7 +17,7 @@ describe("useLiveEvent", () => {
 
     expect(handler).toHaveBeenCalledWith(detail);
 
-    unmount();
+    dispose();
 
     handler.mockClear();
     window.dispatchEvent(new CustomEvent("phx:highlight", { detail }));
@@ -31,10 +28,11 @@ describe("useLiveEvent", () => {
     const handler1 = vi.fn();
     const handler2 = vi.fn();
 
-    const { unmount } = render(() => {
+    let dispose: any;
+    createRoot((d) => {
+      dispose = d;
       useLiveEvent("event_a", handler1);
       useLiveEvent("event_b", handler2);
-      return null;
     });
 
     window.dispatchEvent(new CustomEvent("phx:event_a", { detail: { a: 1 } }));
@@ -44,15 +42,16 @@ describe("useLiveEvent", () => {
     window.dispatchEvent(new CustomEvent("phx:event_b", { detail: { b: 2 } }));
     expect(handler2).toHaveBeenCalledWith({ b: 2 });
 
-    unmount();
+    dispose();
   });
 
   it("passes detail payload correctly", () => {
     const handler = vi.fn();
 
-    const { unmount } = render(() => {
+    let dispose: any;
+    createRoot((d) => {
+      dispose = d;
       useLiveEvent("notify", handler);
-      return null;
     });
 
     const payload = { message: "hello", count: 42, nested: { key: "value" } };
@@ -60,6 +59,6 @@ describe("useLiveEvent", () => {
 
     expect(handler).toHaveBeenCalledWith(payload);
 
-    unmount();
+    dispose();
   });
 });

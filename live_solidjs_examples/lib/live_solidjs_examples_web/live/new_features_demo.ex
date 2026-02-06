@@ -99,6 +99,11 @@ defmodule LiveSolidjsExamplesWeb.NewFeaturesDemo do
     {:noreply, assign(socket, :counter, counter)}
   end
 
+  # 处理 useEventReply 请求
+  def handle_event("fetch_data", _params, socket) do
+    {:reply, %{message: "来自服务器的实时响应!"}, socket}
+  end
+
   # 定时推送活动日志（演示 useLiveEvent）
   def handle_info(:push_activity, socket) do
     # 推送服务器事件到客户端

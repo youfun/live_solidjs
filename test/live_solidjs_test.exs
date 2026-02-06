@@ -120,7 +120,12 @@ defmodule LiveSolidJSTest do
   describe "s-once props" do
     def once_component(assigns) do
       ~H"""
-      <.solid name="OnceComponent" title="Hello" config={%{mode: "prod"}} s-once={[:config]} />
+      <.solid
+        name="OnceComponent"
+        title={Map.get(assigns, :title, "Hello")}
+        config={Map.get(assigns, :config, %{mode: "prod"})}
+        s-once={[:config]}
+      />
       """
     end
 
@@ -178,15 +183,18 @@ defmodule LiveSolidJSTest do
     test "does NOT include s-once props in props_diff even if changed" do
       socket = %Phoenix.LiveView.Socket{transport_pid: self()}
 
-      # Mock an update where a 'once' prop also changed in assigns
+      # Directly call the component function with manual __changed__ to test logic
       assigns = %{
+        __changed__: %{title: true, config: true},
         socket: socket,
-        __changed__: %{title: true, config: %{mode: "prod"}},
+        name: "OnceComponent",
         title: "New Title",
-        config: %{mode: "dev"}
+        config: %{mode: "dev"},
+        "s-once": [:config]
       }
 
-      html = render_component(&once_component/1, assigns)
+      html = Phoenix.LiveView.TagEngine.component(&LiveSolidJS.solid/1, assigns, {__ENV__.module, __ENV__.function, __ENV__.file, 190}) |> Phoenix.HTML.Safe.to_iodata() |> IO.iodata_to_binary()
+
       doc = Floki.parse_document!(html)
       [root] = Floki.find(doc, "[phx-hook='SolidHook']")
 
@@ -233,6 +241,26 @@ defmodule LiveSolidJSTest do
       [inner] = Floki.find(inner_doc, "[data-name='Inner']")
       inner_once = inner |> Floki.attribute("data-props-once") |> List.first() |> Jason.decode!()
       assert inner_once == %{"inner" => "val2"}
+    end
+
+    test "renders global context in data-context" do
+      html =
+        render_component(fn assigns ->
+          ~H"""
+          <.solid name="ContextComponent" live_solidjs_context={%{user_id: 123, role: "admin"}} />
+          """
+        end)
+
+      doc = Floki.parse_document!(html)
+      [root] = Floki.find(doc, "[phx-hook='SolidHook']")
+
+      context =
+        root
+        |> Floki.attribute("data-context")
+        |> List.first()
+        |> Jason.decode!()
+
+      assert context == %{"user_id" => 123, "role" => "admin"}
     end
   end
 

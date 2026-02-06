@@ -1,4 +1,4 @@
-import { onCleanup } from "solid-js";
+import { onCleanup, onMount } from "solid-js";
 
 /**
  * Subscribe to Phoenix LiveView server-pushed events via standard `phx:` window events.
@@ -28,7 +28,9 @@ export function useLiveEvent(
     callback((e as CustomEvent).detail);
   };
 
-  window.addEventListener(`phx:${event}`, handler);
+  onMount(() => {
+    window.addEventListener(`phx:${event}`, handler);
+  });
 
   onCleanup(() => {
     window.removeEventListener(`phx:${event}`, handler);

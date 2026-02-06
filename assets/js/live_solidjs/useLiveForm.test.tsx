@@ -232,7 +232,7 @@ describe("useLiveForm", () => {
         const attrs = nameField.inputAttrs();
 
         expect(attrs.value).toBe("John Doe");
-        expect(attrs.name).toBe("name");
+        expect(attrs.name).toBe("test_form[name]");
         expect(attrs.id).toBe("name");
         expect(attrs["aria-invalid"]).toBe(false);
         expect(attrs["aria-describedby"]).toBeUndefined();

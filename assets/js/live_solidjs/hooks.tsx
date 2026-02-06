@@ -1,5 +1,5 @@
 import { render, hydrate } from "solid-js/web";
-import { JSX } from "solid-js";
+import { JSX, createSignal, Accessor } from "solid-js";
 import { createStore, reconcile, produce, SetStoreFunction } from "solid-js/store";
 import { getComponentTree } from "./utils";
 import { applyPatch, Operation } from "./jsonPatch";
@@ -28,6 +28,8 @@ interface SolidHookInstance extends ViewHook {
   _eventHandlers?: Record<string, Function>;
   _dispose?: () => void;
   liveSocket?: any;
+  _context?: Accessor<Record<string, any>>;
+  _setContext?: (val: Record<string, any>) => void;
 }
 
 interface ComponentMap {
@@ -83,6 +85,9 @@ function getHookMethods(hook: SolidHookInstance): LiveProps {
     uploadTo: hook.uploadTo.bind(hook),
     el: hook.el,
     liveSocket: (hook as any).liveSocket,
+    get context() {
+      return hook._context ? hook._context() : {};
+    },
   };
 }
 
@@ -189,6 +194,11 @@ export function getHooks(components: ComponentMap): { SolidHook: ViewHook } {
 
       this._Component = components[componentName];
 
+      // Initialize reactive context
+      const [context, setContext] = createSignal(getAttributeJson(this.el, "data-context") || {});
+      this._context = context;
+      this._setContext = setContext;
+
       const initialProps = getAttributeJson(this.el, "data-props");
       const onceProps = getOnceProps(this.el);
       this._onceKeys = new Set(Object.keys(onceProps));
@@ -268,6 +278,11 @@ export function getHooks(components: ComponentMap): { SolidHook: ViewHook } {
 
         if (debug) {
           console.group(`[LiveSolidJS] ⚡ Updated: ${componentName} @ ${new Date().toLocaleTimeString()}`);
+        }
+
+        // Update context
+        if (this._setContext) {
+          this._setContext(getAttributeJson(this.el, "data-context") || {});
         }
 
         // Update slots (Phase 1: Multi-slot support)

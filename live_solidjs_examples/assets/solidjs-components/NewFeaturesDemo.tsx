@@ -37,12 +37,12 @@ export default function NewFeaturesDemo(props: Props) {
   const { connectionState, isConnected } = useLiveConnection();
 
   // ✅ 新功能 2: useLiveEvent - 订阅服务器推送的事件
-  useLiveEvent("activity-logged", (data: Activity) => {
+  useLiveEvent<Activity>("activity-logged", (data) => {
     console.log("收到活动日志:", data);
     setActivities(prev => [data, ...prev].slice(0, 20)); // 只保留最近20条
   });
 
-  useLiveEvent("server-notification", (data: { message: string; type: string }) => {
+  useLiveEvent<{ message: string; type: string }>("server-notification", (data) => {
     console.log("收到服务器通知:", data);
     setServerMessages(prev => [data.message, ...prev].slice(0, 10));
   });
@@ -204,10 +204,24 @@ export default function NewFeaturesDemo(props: Props) {
         <div class="p-6">
           <div class="mb-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
             <h3 class="font-bold text-blue-800 mb-2">📡 useLiveEvent 演示</h3>
-            <p class="text-sm text-blue-700">
+            <p class="text-sm text-blue-700 mb-3">
               此页面使用 useLiveEvent 订阅服务器推送的事件。
               服务器每3秒自动推送一条消息。
             </p>
+            <div class="flex items-center gap-3">
+               <button 
+                onClick={() => fetchData()}
+                disabled={isLoading()}
+                class="px-3 py-1 bg-blue-600 text-white text-xs rounded hover:bg-blue-700 disabled:opacity-50"
+              >
+                {isLoading() ? "加载中..." : "手动获取数据 (useEventReply)"}
+              </button>
+              <Show when={fetchedData()}>
+                <span class="text-xs text-blue-600 font-bold">
+                  响应: {fetchedData()?.message}
+                </span>
+              </Show>
+            </div>
           </div>
 
           {/* 服务器通知 */}
@@ -320,6 +334,28 @@ navigate("/dashboard")`}</pre>
   
 // connectionState: "open" | "closed" ...
 // isConnected: boolean`}</pre>
+            </div>
+
+            <div class="p-4 bg-gradient-to-r from-teal-50 to-teal-100 rounded-lg border-2 border-teal-200">
+              <div class="flex justify-between items-center mb-2">
+                <h3 class="font-bold text-lg">🚀 DX 增强计划 (New!)</h3>
+                <span class="px-2 py-0.5 bg-teal-500 text-white text-[10px] font-bold rounded">HOT</span>
+              </div>
+              <p class="text-sm text-gray-700 mb-3">
+                包含全局上下文、增强型响应式表单指令和静态数据传输优化。
+              </p>
+              <ul class="text-xs space-y-1 mb-3 text-teal-800 font-medium">
+                <li>• Global Context (@live_solidjs_context)</li>
+                <li>• Enhanced useLiveForm + use:liveSubmit</li>
+                <li>• s-once Static Property Optimization</li>
+                <li>• push_action Server Signals</li>
+              </ul>
+              <button 
+                onClick={() => navigate("/dx-demo")}
+                class="w-full py-2 bg-teal-600 text-white rounded-lg font-bold text-sm hover:bg-teal-700 transition-all shadow-md active:scale-[0.98]"
+              >
+                进入全栈 DX 演示 →
+              </button>
             </div>
 
             <div class="p-4 bg-gradient-to-r from-indigo-50 to-indigo-100 rounded-lg">

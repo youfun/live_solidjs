@@ -46,6 +46,11 @@ export function useLiveConnection(): UseLiveConnectionReturn {
 
   const isConnected = () => connectionState() === "open";
 
+  let openRef: any = null;
+  let closeRef: any = null;
+  let errorRef: any = null;
+  let currentSocket: any = null;
+
   onMount(() => {
     // Only access context in onMount (client-side only)
     let live: ReturnType<typeof useLiveSolidJS> | null = null;
@@ -67,36 +72,36 @@ export function useLiveConnection(): UseLiveConnectionReturn {
       setConnectionState("closed");
       return;
     }
+    
+    currentSocket = socket;
 
     // Get initial connection state
     setConnectionState(socket.connectionState?.() || "closed");
 
-    // Store refs for cleanup
-    let openRef: any = null;
-    let closeRef: any = null;
-    let errorRef: any = null;
-
     // Register connection event listeners using Phoenix socket API
-    openRef = socket.onOpen?.(() => {
+    const oRef = socket.onOpen?.(() => {
       setConnectionState("open");
     });
+    openRef = oRef;
 
-    closeRef = socket.onClose?.(() => {
+    const cRef = socket.onClose?.(() => {
       setConnectionState("closed");
     });
+    closeRef = cRef;
 
-    errorRef = socket.onError?.(() => {
+    const eRef = socket.onError?.(() => {
       // Update state to reflect current socket state after error
       setConnectionState(socket.connectionState?.() || "closed");
     });
+    errorRef = eRef;
+  });
 
-    onCleanup(() => {
-      // Clean up event listeners
-      const refs = [openRef, closeRef, errorRef].filter((ref) => ref !== null);
-      if (refs.length > 0 && socket.off) {
-        socket.off(refs);
-      }
-    });
+  onCleanup(() => {
+    // Clean up event listeners
+    const refs = [openRef, closeRef, errorRef].filter((ref) => ref !== null);
+    if (refs.length > 0 && currentSocket && currentSocket.off) {
+      currentSocket.off(refs);
+    }
   });
 
   return {

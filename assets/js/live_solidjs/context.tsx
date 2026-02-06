@@ -18,6 +18,7 @@ export function LiveSolidJSProvider(props: LiveSolidJSProviderProps) {
       uploadTo: props.uploadTo,
       el: props.el,
       liveSocket: props.liveSocket,
+      context: props.context,
     }}>
       {props.children}
     </LiveSolidJSContext.Provider>

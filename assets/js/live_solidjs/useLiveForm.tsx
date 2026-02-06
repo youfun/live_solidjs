@@ -5,6 +5,7 @@ import {
   createSignal,
   on,
   createEffect,
+  onCleanup,
   Component,
   JSX,
   splitProps,
@@ -145,6 +146,8 @@ export interface FormField<T> {
   isDirty: Accessor<boolean>;
   isTouched: Accessor<boolean>;
   inputAttrs: Accessor<JSX.InputHTMLAttributes<HTMLInputElement>>;
+  onInput: (e: Event | T) => void;
+  onBlur: () => void;
   _options: FieldOptions;
   field<K extends keyof T>(
     key: K,
@@ -169,6 +172,7 @@ export interface FormFieldArray<T> extends Omit<FormField<T[]>, "field" | "field
 }
 
 export interface UseLiveFormReturn<T extends object> {
+  name: string;
   isValid: Accessor<boolean>;
   isDirty: Accessor<boolean>;
   isTouched: Accessor<boolean>;
@@ -186,12 +190,49 @@ export interface UseLiveFormReturn<T extends object> {
   reset: () => void;
 }
 
+/**
+ * Custom directive for SolidJS to handle Phoenix LiveView form submission.
+ * 
+ * Usage: <form use:liveSubmit={form}>
+ */
+export function liveSubmit(el: HTMLFormElement, formAccessor: Accessor<UseLiveFormReturn<any>>) {
+  const form = formAccessor();
+  
+  const handleSubmit = (e: Event) => {
+    e.preventDefault();
+    form.submit();
+  };
+
+  el.addEventListener("submit", handleSubmit);
+  onCleanup(() => el.removeEventListener("submit", handleSubmit));
+}
+
+// Add to global JSX namespace for the directive
+declare module "solid-js" {
+  namespace JSX {
+    interface Directives {
+      liveSubmit: UseLiveFormReturn<any>;
+    }
+  }
+}
+
 // --- HOOK IMPLEMENTATION ---
 
 export function useLiveForm<T extends object>(
-  formProp: Accessor<Form<T>>,
+  formProp: Accessor<Form<T>> | string,
   options: FormOptions = {}
 ): UseLiveFormReturn<T> {
+  const live = useLiveSolidJS() as any;
+  
+  // If a string is passed, it refers to a prop name in the component
+  const getFormProp = (): Form<T> => {
+    if (typeof formProp === "string") {
+      return (live as any).props?.[formProp] || { name: formProp, values: {} as T, errors: {} as FormErrors<T>, valid: true };
+    }
+    const data = formProp();
+    return data || { name: "unknown", values: {} as T, errors: {} as FormErrors<T>, valid: true };
+  };
+
   const {
     changeEvent = null,
     submitEvent = "submit",
@@ -199,15 +240,14 @@ export function useLiveForm<T extends object>(
     prepareData = (data: any) => data,
   } = options;
 
-  const initialForm = formProp();
   const [initialValues, setInitialValues] = createStore(
-    deepClone(initialForm.values)
+    deepClone(getFormProp().values || {} as T)
   );
   const [currentValues, setCurrentValues] = createStore(
-    deepClone(initialForm.values)
+    deepClone(getFormProp().values || {} as T)
   );
   const [currentErrors, setCurrentErrors] = createStore(
-    deepClone(initialForm.errors)
+    deepClone(getFormProp().errors || {} as FormErrors<T>)
   );
 
   const [touchedFields, setTouchedFields] = createStore<{ [key: string]: boolean }>({});
@@ -217,6 +257,7 @@ export function useLiveForm<T extends object>(
   const fieldArrayCache = new Map<string, FormFieldArray<any>>();
 
   function hasAnyErrors(errors: any): boolean {
+    if (!errors) return false;
     if (Array.isArray(errors)) {
       if (errors.length === 0) return false;
       if (typeof errors[0] === "string") return errors.length > 0;
@@ -232,25 +273,21 @@ export function useLiveForm<T extends object>(
   const isDirty = createMemo(() => !deepEqual(currentValues, initialValues));
   const isTouched = createMemo(() => submitCount() > 0 || Object.keys(touchedFields).length > 0);
 
-  const live = useLiveSolidJS() as any;
-
   const sendChanges = async (): Promise<any> => {
-    if (changeEvent) {
-      const values = unwrap(currentValues);
-      const data = prepareData(values);
-      return new Promise((resolve) => {
-        if (live) {
-          live.pushEvent(changeEvent, { [initialForm.name]: data }, (result: any) => {
-            resolve(result);
-          });
-        } else {
-          console.warn("LiveSolidJS context not available");
-          resolve(null);
-        }
-      });
-    } else {
-      return Promise.resolve(null);
-    }
+    const targetEvent = changeEvent || "validate"; // Default to "validate" if none provided
+    const values = unwrap(currentValues);
+    const data = prepareData(values);
+    
+    return new Promise((resolve) => {
+      if (live) {
+        live.pushEvent(targetEvent, { [getFormProp().name]: data }, (result: any) => {
+          resolve(result);
+        });
+      } else {
+        console.warn("LiveSolidJS context not available");
+        resolve(null);
+      }
+    });
   };
 
   const { debouncedFn: debouncedSendChanges, isPending: isValidatingChanges } =
@@ -288,16 +325,31 @@ export function useLiveForm<T extends object>(
     const fieldIsTouched = createMemo(() => submitCount() > 0 || !!touchedFields[path]);
     const fieldIsDirty = createMemo(() => !deepEqual(fieldValue(), getValueByPath(initialValues, keys)));
 
-    const setTouched = () => setTouchedFields(path, true);
+    const onBlur = () => {
+      if (!touchedFields[path]) {
+        setTouchedFields(path, true);
+        sendChanges(); // Immediate validation on blur if touched
+      }
+    };
+
+    const onInput = (e: Event | V) => {
+      let newValue: V;
+      if (e && typeof e === "object" && "target" in (e as any)) {
+        newValue = (e.target as any).value as V;
+      } else {
+        newValue = e as V;
+      }
+      setFieldValue(newValue);
+    };
 
     const isMultiCheckboxValue = createMemo(() => options.type === "checkbox" && Array.isArray(fieldValue()));
 
     const fieldInputAttrs = createMemo<JSX.InputHTMLAttributes<HTMLInputElement>>(() => {
         const baseAttrs = {
-            name: path,
+            name: `${getFormProp().name}[${path}]`,
             id: fieldId,
             type: options.type,
-            onBlur: setTouched,
+            onBlur: onBlur,
             "aria-invalid": !fieldIsValid(),
             get "aria-describedby"() {
                 return fieldErrors().length > 0 ? `${fieldId}-error` : undefined;
@@ -352,6 +404,8 @@ export function useLiveForm<T extends object>(
       isDirty: fieldIsDirty,
       isTouched: fieldIsTouched,
       inputAttrs: fieldInputAttrs,
+      onInput: onInput,
+      onBlur: onBlur,
       _options: options,
       field<K extends keyof V>(
         key: K,
@@ -367,7 +421,7 @@ export function useLiveForm<T extends object>(
         return createFormFieldArray(subPath) as any;
       },
       blur() {
-        setTouched();
+        onBlur();
       },
     };
 
@@ -425,20 +479,24 @@ export function useLiveForm<T extends object>(
   }
 
   function updateFromServer(newForm: Form<T>) {
-    setCurrentErrors(reconcile(newForm.errors));
+    setCurrentErrors(reconcile(newForm.errors || {}));
     if (!isValidatingChanges()) {
-      setCurrentValues(reconcile(newForm.values));
+      setCurrentValues(reconcile(newForm.values || {}));
+      setInitialValues(reconcile(newForm.values || {}));
     }
   }
 
-  createEffect(on(formProp, (newForm) => {
-    if (newForm) {
-        updateFromServer(newForm)
-    }
-  }, { defer: true }));
+  if (typeof formProp !== "string") {
+    createEffect(on(formProp, (newForm) => {
+      if (newForm) {
+          updateFromServer(newForm)
+      }
+    }, { defer: true }));
+  }
 
   const reset = () => {
-    setCurrentValues(reconcile(initialValues));
+    const initial = getFormProp();
+    setCurrentValues(reconcile(initial.values));
     setTouchedFields(produce(s => {
         for (const key in s) {
             delete s[key];
@@ -453,7 +511,7 @@ export function useLiveForm<T extends object>(
     if (live) {
       const data = prepareData(unwrap(currentValues));
       return new Promise<Form<T>>((resolve) => {
-        live.pushEvent(submitEvent, { [initialForm.name]: data }, (result: any) => {
+        live.pushEvent(submitEvent, { [getFormProp().name]: data }, (result: any) => {
           if (result && result.reset) {
             setTimeout(() => {
                 setInitialValues(reconcile(currentValues));
@@ -470,6 +528,7 @@ export function useLiveForm<T extends object>(
   };
 
   const formInstance: UseLiveFormReturn<T> = {
+    name: getFormProp().name,
     isValid,
     isDirty,
     isTouched,

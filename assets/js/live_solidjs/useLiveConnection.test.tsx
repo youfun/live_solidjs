@@ -10,12 +10,13 @@ import { useLiveSolidJS } from "./context";
 
 const mockUseLiveSolidJS = useLiveSolidJS as any;
 
+import { createRoot } from "solid-js";
+
 describe("useLiveConnection", () => {
   let socket: any;
   let live: any;
 
   beforeEach(() => {
-    cleanup();
     vi.clearAllMocks();
 
     socket = {
@@ -32,6 +33,10 @@ describe("useLiveConnection", () => {
       },
     };
     mockUseLiveSolidJS.mockReturnValue(live);
+  });
+
+  afterEach(() => {
+    cleanup();
   });
 
   it("updates state on open and close", () => {
@@ -71,12 +76,13 @@ describe("useLiveConnection", () => {
   });
 
   it("cleans up listeners on unmount", () => {
-    const { unmount } = render(() => {
+    let dispose: any;
+    createRoot((d) => {
+      dispose = d;
       useLiveConnection();
-      return null;
     });
 
-    unmount();
+    dispose();
 
     expect(socket.off).toHaveBeenCalledWith(["ref-open", "ref-close", "ref-error"]);
   });

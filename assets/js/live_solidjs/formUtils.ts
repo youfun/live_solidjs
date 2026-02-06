@@ -96,25 +96,23 @@ export function setValueByPath(
 
 
 export function deepClone<T>(obj: T): T {
+  if (obj === undefined || obj === null) return obj;
+  
   try {
     // Try structuredClone first for better performance
     if (typeof structuredClone === "function") {
       return structuredClone(obj);
     }
   } catch (e) {
-    // If structuredClone fails, fall back to JSON method
+    // Fallback
   }
   
-  // Fallback to JSON parse/stringify
   try {
     return JSON.parse(JSON.stringify(obj));
   } catch (e) {
-    // If JSON method also fails, return a shallow copy
-    if (Array.isArray(obj)) {
-      return [...obj] as T;
-    } else if (obj !== null && typeof obj === "object") {
-      return { ...obj } as T;
-    }
+    // Fallback to shallow copy
+    if (Array.isArray(obj)) return [...obj] as any;
+    if (typeof obj === "object") return { ...obj } as any;
     return obj;
   }
 }

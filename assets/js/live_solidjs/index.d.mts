@@ -46,9 +46,9 @@ export * from './useLiveForm';
 export * from './useLiveUpload';
 
 // useLiveEvent - Subscribe to server-pushed events
-export function useLiveEvent(
+export function useLiveEvent<T = Record<string, any>>(
   event: string,
-  callback: (payload: Record<string, any>) => void
+  callback: (payload: T) => void
 ): void;
 
 // useLiveActions - Subscribe to server action signals

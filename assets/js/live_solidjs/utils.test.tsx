@@ -27,7 +27,7 @@ describe("getComponentTree", () => {
     };
     const children = () => <span>Children</span>;
 
-    const tree = getComponentTree(MockComponent, props, hookMethods, children);
+    const tree = getComponentTree(MockComponent, { ...props, children }, hookMethods);
 
     expect(tree).toBeDefined();
   });
@@ -49,7 +49,7 @@ describe("getComponentTree", () => {
       uploadTo: vi.fn(),
     };
 
-    getComponentTree(MockComponent, props, hookMethods, []);
+    getComponentTree(MockComponent, props, hookMethods);
 
     expect(receivedProps).toMatchObject(props);
   });
@@ -61,7 +61,8 @@ describe("getComponentTree", () => {
       return <div />;
     };
 
-    const props = {};
+    const children = () => <span>Children</span>;
+    const props = { children };
     const hookMethods: LiveProps = {
       pushEvent: vi.fn(),
       pushEventTo: vi.fn(),
@@ -70,9 +71,8 @@ describe("getComponentTree", () => {
       upload: vi.fn(),
       uploadTo: vi.fn(),
     };
-    const children = () => <span>Children</span>;
 
-    getComponentTree(MockComponent, props, hookMethods, children);
+    getComponentTree(MockComponent, props, hookMethods);
 
     expect(receivedChildren).toBeDefined();
   });
@@ -92,7 +92,7 @@ describe("getComponentTree", () => {
       uploadTo: vi.fn(),
     };
 
-    const tree = getComponentTree(MockComponent, props, hookMethods, []);
+    const tree = getComponentTree(MockComponent, props, hookMethods);
 
     expect(tree).toBeDefined();
   });
@@ -113,9 +113,9 @@ describe("getComponentTree", () => {
       uploadTo: vi.fn(),
     };
 
-    expect(getComponentTree(SimpleComponent, {}, hookMethods, [])).toBeDefined();
-    expect(getComponentTree(PropsComponent, { value: 10 }, hookMethods, [])).toBeDefined();
-    expect(getComponentTree(ChildrenComponent, {}, hookMethods, () => <span />)).toBeDefined();
+    expect(getComponentTree(SimpleComponent, {}, hookMethods)).toBeDefined();
+    expect(getComponentTree(PropsComponent, { value: 10 }, hookMethods)).toBeDefined();
+    expect(getComponentTree(ChildrenComponent, { children: () => <span /> }, hookMethods)).toBeDefined();
   });
 
   it("should preserve hook methods", () => {
@@ -131,7 +131,7 @@ describe("getComponentTree", () => {
     };
 
     // The tree should be created without errors
-    const tree = getComponentTree(MockComponent, {}, hookMethods, []);
+    const tree = getComponentTree(MockComponent, {}, hookMethods);
     expect(tree).toBeDefined();
   });
 });
