@@ -12,14 +12,14 @@ defmodule LiveSolidjsExamplesWeb.LiveSSR do
     </a>
     <div class="flex space-x-2">
       <.solid
-        ssr={true}
+        s-ssr={true}
         name="SSR"
         socket={@socket}
         text="I am rendered on Server"
         class="cursor-pointer"
       />
       <.solid
-        ssr={false}
+        s-ssr={false}
         name="SSR"
         socket={@socket}
         text="I am rendered on Client"

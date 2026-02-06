@@ -23,7 +23,7 @@ defmodule LiveSolidjsExamplesWeb.NewFeaturesDemo do
         activity_log={@activity_log}
         counter={@counter}
         socket={@socket}
-        ssr={true}
+        s-ssr={true}
       />
     </div>
     """

@@ -18,7 +18,7 @@ defmodule LiveSolidjsExamplesWeb.AdvancedChatLive do
           messages={@streams.messages}
           username={@username}
           socket={@socket}
-          ssr={false}
+          s-ssr={false}
         />
       </div>
     </div>

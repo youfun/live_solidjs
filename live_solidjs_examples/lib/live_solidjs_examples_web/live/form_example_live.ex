@@ -142,7 +142,7 @@ defmodule LiveSolidjsExamplesWeb.FormExampleLive do
   def render(assigns) do
     ~H"""
     <h1 class="flex justify-center mb-10 font-bold">Form Example</h1>
-    <.solid name="FormExample" form={@form} socket={@socket} ssr={false} />
+    <.solid name="FormExample" form={@form} socket={@socket} s-ssr={false} />
     """
   end
 

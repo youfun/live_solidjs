@@ -1,6 +1,7 @@
 import { Link } from "live_solidjs";
 
-export function LinkExample({ currentPath = "/" }) {
+export function LinkExample(props) {
+  const currentPath = () => props.currentPath || "/";
   return (
     <div class="max-w-4xl mx-auto p-6 space-y-8">
       <div class="text-center">
@@ -8,7 +9,7 @@ export function LinkExample({ currentPath = "/" }) {
           LiveSolidJS Link Component Examples
         </h1>
         <p class="text-gray-600">
-          Current path: <code class="bg-gray-100 px-2 py-1 rounded">{currentPath}</code>
+          Current path: <code class="bg-gray-100 px-2 py-1 rounded">{currentPath()}</code>
         </p>
       </div>
 

@@ -4,7 +4,7 @@ defmodule LiveSolidjsExamplesWeb.LiveLinkDemo do
   def render(assigns) do
     ~H"""
     <div class="min-h-screen bg-gray-100">
-      <.solid name="LinkExample" currentPath={@current_path} socket={@socket} ssr={true} />
+      <.solid name="LinkExample" currentPath={@current_path} socket={@socket} s-ssr={true} />
 
       <div class="max-w-4xl mx-auto px-6 pb-8">
         <div class="bg-white p-6 rounded-lg shadow-md border">
