@@ -62,7 +62,7 @@ export default function NewFeaturesDemo(props: Props) {
   // 切换标签页（使用 props diffing 优化）
   const handleTabChange = (tab: string) => {
     setActiveTab(tab);
-    // ✅ 使用 on:change-tab 事件处理器（新功能）
+    // ✅ 使用 s-on:change-tab 事件处理器（新功能）
     // 事件会自动通过 event handlers 发送到服务器
   };
 
@@ -70,7 +70,7 @@ export default function NewFeaturesDemo(props: Props) {
   const handleAddTodo = () => {
     const text = newTodoText().trim();
     if (text) {
-      // ✅ 使用 on:add-todo 事件处理器
+      // ✅ 使用 s-on:add-todo 事件处理器
       live.pushEvent("add_todo", { text });
       setNewTodoText("");
     }
@@ -78,13 +78,13 @@ export default function NewFeaturesDemo(props: Props) {
 
   // 切换 Todo 状态
   const handleToggleTodo = (id: number) => {
-    // ✅ 使用 on:toggle-todo 事件处理器
+    // ✅ 使用 s-on:toggle-todo 事件处理器
     live.pushEvent("toggle_todo", { id });
   };
 
   // 删除 Todo
   const handleDeleteTodo = (id: number) => {
-    // ✅ 使用 on:delete-todo 事件处理器
+    // ✅ 使用 s-on:delete-todo 事件处理器
     live.pushEvent("delete_todo", { id });
   };
 
@@ -281,12 +281,12 @@ export default function NewFeaturesDemo(props: Props) {
             </div>
 
             <div class="p-4 bg-gradient-to-r from-green-50 to-green-100 rounded-lg">
-              <h3 class="font-bold text-lg mb-2">2️⃣ Event Handlers (on:*)</h3>
+              <h3 class="font-bold text-lg mb-2">2️⃣ Event Handlers (s-on:*)</h3>
               <p class="text-sm text-gray-700 mb-2">
                 在 Elixir 模板中直接绑定 SolidJS 组件事件
               </p>
               <code class="text-xs bg-white p-2 rounded block">
-                {'<.solid name="Counter" on:increment={JS.push("increment")} />'}
+                {'<.solid name="Counter" s-on:increment={JS.push("increment")} />'}
               </code>
               <a href="/event-handler-demo" class="text-xs text-green-600 hover:underline mt-2 inline-block">
                 → 查看演示

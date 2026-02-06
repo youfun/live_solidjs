@@ -3,7 +3,7 @@ import { createSignal, Show } from "solid-js";
 interface Props {
   count: number;
   active_tab?: string;
-  // Event handlers from Elixir on:* attributes
+  // Event handlers from Elixir s-on:* attributes
   onIncrement?: (payload: { amount: number }) => void;
   onDecrement?: (payload: { amount: number }) => void;
   onReset?: () => void;
@@ -43,7 +43,7 @@ export default function CounterDemos(props: Props) {
           }`}
           onClick={() => handleTabChange("event-handlers")}
         >
-          Approach 2: on:* Event Handlers (recommended) ✨
+          Approach 2: s-on:* Event Handlers (recommended) ✨
         </button>
       </div>
 
@@ -86,18 +86,18 @@ end`}</code></pre>
         </div>
       </Show>
 
-      {/* Tab 2: on:* Event Handlers approach */}
+      {/* Tab 2: s-on:* Event Handlers approach */}
       <Show when={activeTab() === "event-handlers"}>
         <div class="bg-white rounded-lg shadow-lg p-6">
-          <h2 class="text-2xl font-bold mb-4">Approach 2: Declarative on:* Event Handlers (recommended) ✨</h2>
+          <h2 class="text-2xl font-bold mb-4">Approach 2: Declarative s-on:* Event Handlers (recommended) ✨</h2>
           
           <div class="mb-6 p-4 bg-green-50 border border-green-200 rounded-lg">
             <h3 class="font-semibold text-green-800 mb-2">💡 How it works</h3>
             <p class="text-sm text-green-700 mb-2">
-              Use the <code class="bg-green-100 px-1 rounded">on:event_name</code> syntax in Elixir templates — components call <code class="bg-green-100 px-1 rounded">props.onEventName?.()</code>.
+              Use the <code class="bg-green-100 px-1 rounded">s-on:event_name</code> syntax in Elixir templates — components call <code class="bg-green-100 px-1 rounded">props.onEventName?.()</code>.
             </p>
             <p class="text-xs text-green-600 mt-2">
-              ⭐ This is a new LiveSolidJS feature that combines declarative style with strong typing!
+              ⭐ This is a LiveSolidJS feature that combines declarative style with strong typing!
             </p>
           </div>
 
@@ -161,7 +161,7 @@ end`}</code></pre>
               <tr class="border-b-2 border-blue-300">
                 <th class="text-left p-2">Feature</th>
                 <th class="text-left p-2">phx-click (classic)</th>
-                <th class="text-left p-2">on:* Handlers (recommended) ⭐</th>
+                <th class="text-left p-2">s-on:* Handlers (recommended) ⭐</th>
               </tr>
             </thead>
             <tbody>
@@ -200,7 +200,7 @@ end`}</code></pre>
         </div>
         
         <div class="mt-6 p-4 bg-green-50 border border-green-300 rounded-lg">
-          <h4 class="font-bold text-green-800 mb-2">💡 Why recommend on:* Event Handlers?</h4>
+          <h4 class="font-bold text-green-800 mb-2">💡 Why recommend s-on:* Event Handlers?</h4>
           <ul class="text-sm text-green-700 space-y-1">
             <li>• <strong>Type safety：</strong>Full TypeScript support, IDE autocomplete and type checks</li>
             <li>• <strong>Declarative：</strong>Clearly declare all event bindings in Elixir templates</li>

@@ -24,7 +24,6 @@ interface SolidHookInstance extends ViewHook {
   _setProps?: SetStoreFunction<Record<string, any>>;
   _props?: Record<string, any>;
   _streamKeys?: Set<string>;
-  _onceKeys?: Set<string>;
   _eventHandlers?: Record<string, Function>;
   _dispose?: () => void;
   liveSocket?: any;
@@ -52,12 +51,6 @@ function getDiff(el: HTMLElement, attributeName: string): Operation[] {
 
 function getOnceProps(el: HTMLElement): Record<string, any> {
   return getAttributeJson(el, "data-props-once") || {};
-}
-
-function isOncePath(path: string, onceKeys?: Set<string>): boolean {
-  if (!onceKeys || onceKeys.size === 0) return false;
-  const [, key] = path.split("/");
-  return Boolean(key) && onceKeys.has(key);
 }
 
 function getSlots(el: HTMLElement): Record<string, () => JSX.Element> {
@@ -201,7 +194,6 @@ export function getHooks(components: ComponentMap): { SolidHook: ViewHook } {
 
       const initialProps = getAttributeJson(this.el, "data-props");
       const onceProps = getOnceProps(this.el);
-      this._onceKeys = new Set(Object.keys(onceProps));
       const hookMethods = getHookMethods(this);
 
       if (debug) {
@@ -308,7 +300,7 @@ export function getHooks(components: ComponentMap): { SolidHook: ViewHook } {
           }
         });
 
-        // Handle props diff if present (Phase 1.1)
+        // Handle props diff
         const propsDiffAttr = this.el.getAttribute("data-props-diff");
         
         if (propsDiffAttr && propsDiffAttr !== "null") {
@@ -324,41 +316,16 @@ export function getHooks(components: ComponentMap): { SolidHook: ViewHook } {
               path,
               value,
             }));
-            const filteredPatches = patches.filter(patch => !isOncePath(patch.path, this._onceKeys));
 
-            if (filteredPatches.length > 0) {
-              this._setProps!(produce((draft) => {
-                applyPatch(draft, filteredPatches);
-              }));
-            }
-          }
-        } else {
-          // Full props update (backward compatibility)
-          const newPropsAttr = this.el.getAttribute("data-props");
-
-          // Parse new props if available
-          const newProps = newPropsAttr ? JSON.parse(newPropsAttr) : {};
-
-          if (debug && Object.keys(newProps).length > 0) {
-            console.log("Full Props Sync:", newProps);
-          }
-
-          // Strategy: only update non-stream props individually
-          // Stream props are ONLY updated via applyPatch to preserve accumulation
-          
-          // Update non-stream props individually to avoid affecting stream fields
-          for (const key in newProps) {
-            if (!this._streamKeys!.has(key) && !this._onceKeys?.has(key)) {
-              this._setProps!(key, newProps[key]);
-            }
+            this._setProps!(produce((draft) => {
+              applyPatch(draft, patches);
+            }));
           }
         }
 
-        // Always apply streams diff if present (this is the ONLY way streams are updated)
+        // Always apply streams diff if present
         if (streamsDiff.length > 0) {
-          // Use produce to apply patch with proper reactivity
           this._setProps!(produce((draft) => {
-            // applyPatch modifies in-place, which works within produce
             applyPatch(draft, streamsDiff);
           }));
         }

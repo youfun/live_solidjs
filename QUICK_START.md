@@ -2,6 +2,8 @@
 
 ## Installation
 
+> Windows / Bash command differences and recommended `watchers` configuration are documented centrally: see [Platform CLI — PowerShell & Bash](./guides/shell-commands.md).
+
 ### 1. Add to your Phoenix project's `mix.exs`:
 
 ```elixir

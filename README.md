@@ -105,12 +105,14 @@ config :my_app, MyAppWeb.Endpoint,
   ]
 ```
 
-
 ```bash
 mix phx.server  # Vite will automatically start
 ```
 
-See [Installation Guide - Windows Users](./guides/installation.md#windows-users-special-notes) for more details.
+For a comprehensive, cross-platform reference (PowerShell ↔ Bash equivalents, shell-detection snippets and additional `watchers` examples) see: [Platform CLI — PowerShell & Bash](./guides/shell-commands.md).
+
+### Streams Support
+Phoenix Streams are fully supported for efficient real-time list updates. See [GEMINI.md - Streams Bug Fix](./live_solidjs_examples/GEMINI.md#important-bug-fix-record) for implementation details.
 
 ### Streams Support
 Phoenix Streams are fully supported for efficient real-time list updates. See [GEMINI.md - Streams Bug Fix](./live_solidjs_examples/GEMINI.md#important-bug-fix-record) for implementation details.

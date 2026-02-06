@@ -2,7 +2,7 @@ defmodule LiveSolidjsExamplesWeb.CounterDemosLive do
   @moduledoc """
   整合的计数器演示页面，展示两种不同的事件处理方式：
   1. phx-click (LiveView 原生传统方式)
-  2. on:* Event Handlers (LiveSolidJS 推荐方式)
+  2. s-on:* Event Handlers (LiveSolidJS 推荐方式)
   """
   use LiveSolidjsExamplesWeb, :live_view
 

@@ -23,6 +23,8 @@ This examples project showcases various patterns and features of using SolidJS i
 
 ### Prerequisites
 
+> For cross-platform CLI equivalences and `watchers` examples (Windows / Bash), see: [Platform CLI — PowerShell & Bash](../guides/shell-commands.md).
+
 - Elixir 1.14+ and Erlang/OTP 25+
 - Node.js 18+
 

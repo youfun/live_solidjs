@@ -1,5 +1,8 @@
 import { For } from "solid-js";
-import { useLiveForm, LiveFormProvider } from "live_solidjs";
+import { useLiveForm, LiveFormProvider, liveSubmit } from "live_solidjs";
+
+// Register directive
+const _ = liveSubmit;
 
 export const FormExample = (props) => {
   const form = useLiveForm(() => props.form, {
@@ -27,7 +30,7 @@ export const FormExample = (props) => {
             Debug: Log Form State
           </button>
         </div>
-        <form class="space-y-8" onSubmit={(e) => { e.preventDefault(); form.submit(); }}>
+        <form class="space-y-8" use:liveSubmit={form}>
           {/* Project Details */}
           <fieldset class="border p-4 rounded-md">
             <legend class="text-xl font-semibold">Project Details</legend>

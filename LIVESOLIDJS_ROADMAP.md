@@ -6,56 +6,28 @@ This plan leverages the fine-grained reactivity of SolidJS and the end-to-end de
 
 These items are critical for correctness, developer productivity and production readiness.
 
-### 1.1 `s-once` Static Properties 【Backend Dependency 🟢】
-* **Concept**: Mark specific large properties to be sent only during the component's initial mount and subsequent *component-lifecycle* mounts — not on every props diff.
-* **Behavioral notes / edge cases**:
-  * Distinguish **first-ever mount** vs **reconnect / client remount**. `s-once` should be re-sent on reconnects when the client-side component is reconstructed.
-  * Maintain a per-component "already-sent" flag on the server (or encode in the mount token) — **semantics:** "send once per component instance lifecycle", not once globally.
-  * Ensure `s-once` keys are excluded from diffs/props_diff when not applicable to avoid payload churn.
-* **Implementation**:
-  * Extend `LiveSolidJS.extract/2` to accept lifecycle context and a per-component sent marker.
-  * Add tests for normal mount, reconnect, and nested component scenarios.
-* **Value**: Large wins on payload reduction for static config, translations, and initial datasets.
+### 1.1 `s-once` Static Properties ✅
+* **Status**: Implemented and optimized.
+* **Update (2026-02-06)**: Refined to zero-overhead on client-side via server-side patch filtering.
 
-### 1.2 `useLiveEvent` — reactive wrapper for `push_event` 【Dual-Side 🟠】
-* **Rationale**: Phoenix already provides `push_event/3` for one-off server→client events. Implement a Solid-friendly reactive wrapper instead of inventing a parallel protocol.
-* **API (proposal)**:
-  ```ts
-  const onEvent = useLiveEvent();
-  onEvent("show_toast", data => toast.show(data.message));
-  ```
-* **Implementation**:
-  * Reuse LiveView's `push_event/3` on the server.
-  * Provide a lightweight client API that integrates with Solid's reactivity (no additional transport envelope).
-* **Value**: Keeps compatibility with Phoenix ecosystem while providing a pleasant Solid developer experience.
+### 1.2 `useLiveEvent` — reactive wrapper for `push_event` ✅
+* **Status**: Implemented.
 
-### 1.3 `useLiveForm` — enhanced reactive forms (升至 P0) 【Dual-Side 🟠】
-* **Rationale**: Forms are the highest-frequency surface area in real apps; parity with LiveView's `to_form/changeset` experience is essential for adoption.
-* **Core features**:
-  * Two-way binding helpers that map to `phx-change` / `phx-submit` semantics.
-  * Server-side `Ecto.Changeset` error mapping to individual fields.
-  * Declarative `form.field("name").onChange` + optimistic UI hooks and debounced sync.
-* **API (proposal)**:
-  ```ts
-  const form = useLiveForm("user_form");
-  <form use:liveSubmit={form}> ... </form>
-  ```
-* **Value**: Matches LiveView DX; prevents early churn and abandonment.
+### 1.3 `useLiveForm` — enhanced reactive forms ✅
+* **Status**: Implemented with nested field and field array support.
+* **New**: `use:liveSubmit` directive for cleaner JSX.
 
-### 1.4 Global Shared Context (升至 P0) 【Dual-Side 🟠】
-* **Rationale**: `current_user`, `locale`, `permissions` are required day one in real apps — prop-drilling is unacceptable.
-* **Implementation**:
-  * Provide `LiveSolidProvider` that injects a `LiveContext` from a reserved assign (e.g. `@live_solidjs_context`).
-  * Allow selective subscription to global keys to minimize payloads.
-* **Value**: Greatly improves ergonomics and reduces boilerplate across large apps.
+### 1.4 Global Shared Context ✅
+* **Status**: Implemented via `@live_solidjs_context` and `LiveSolidProvider`.
 
 ### 1.5 Error handling & recovery (新增，P0) 🛟
-* **Scenarios to cover**: WebSocket disconnect/reconnect, server crash, stale props, patch/merge conflicts.
-* **Features**:
-  * Client-side error boundary and graceful degraded UI.
-  * Reconnect semantics: rehydrate `s-once` when components remount; reconcile optimistic updates.
-  * Exposed hooks for retries and user-facing fallback messaging.
+* **Status**: Basic infrastructure in place via `useLiveConnection`. Robust error boundaries planned for P1.
 * **Value**: Production-readiness and better UX during network/server faults.
+
+### 1.6 Compatibility Cleanup & `s-on:` Standardization (New, P0) ✅
+* **Rationale**: Remove legacy `solid_opts` and fallback logic to ensure a clean, high-performance core.
+* **Action**: Unified event prefix to `s-on:` to avoid prop collisions.
+* **Status**: Completed (2026-02-06).
 
 ---
 
@@ -168,34 +140,26 @@ Agent-friendly features are useful but should follow once the core platform is s
 
 这些功能对正确性、开发效率与生产就绪度至关重要。
 
-### 1.1 `s-once` 静态属性 【后端依赖 🟢】
-* 概念：将特定大型属性标记为仅在组件初次挂载或组件生命周期重新挂载时发送，而不是在每次 props diff 中发送。
-* 边界与语义：
-  * 区分“首次挂载”与“重连/客户端重建”。当客户端组件被重建时应重新发送 `s-once`。
-  * 在服务端维护每个组件实例的“已发送”标记——语义为“每个组件实例生命周期内发送一次”。
-  * 在不适用时将 `s-once` 从 diff 中剔除以减少载荷。
-* 实现：扩展 `LiveSolidJS.extract/2`，加入生命周期上下文与 per-component 标记，并撰写重连/嵌套组件相关测试。
+### 1.1 `s-once` 静态属性 ✅
+* **状态**: 已完整实现并优化。
+* **更新 (2026-02-06)**: 通过服务端 Patch 过滤机制实现了客户端零开销，不再需要在前端手动维护 once 状态。
 
-### 1.2 `useLiveEvent` — 对 `push_event` 的响应式封装 【双端 🟠】
-* 理由：Phoenix 已有 `push_event/3`，应提供 Solid 友好的封装而非新造协议。
-* 建议 API：
-  ```ts
-  const onEvent = useLiveEvent();
-  onEvent("show_toast", data => toast.show(data.message));
-  ```
-* 价值：兼容 Phoenix 生态，同时提升 Solid 的开发体验。
+### 1.2 `useLiveEvent` — 对 `push_event` 的响应式封装 ✅
+* **状态**: 已实现。
 
-### 1.3 `useLiveForm`（升为 P0）【双端 🟠】
-* 理由：表单是高频功能；必须达到与 LiveView 的 `to_form/changeset` 相同的体验。
-* 核心特性：双向绑定、Changeset 错误映射、`phx-change`/`phx-submit` 语义、乐观更新与节流同步。
+### 1.3 `useLiveForm`（升为 P0）✅
+* **状态**: 已实现。支持嵌套字段、字段数组。
+* **新增**: 支持 `use:liveSubmit` 指令，JSX 更加简洁。
 
-### 1.4 全局共享上下文（升为 P0）【双端 🟠】
-* 理由：`current_user`、`locale` 等是第一天就需要的功能，避免 prop-drilling。
-* 实现：提供 `LiveSolidProvider`，约定保留 assign（如 `@live_solidjs_context`）并支持按需订阅。
+### 1.4 全局共享上下文（升为 P0）✅
+* **状态**: 已实现。通过 `@live_solidjs_context` 自动同步。
 
 ### 1.5 错误处理与恢复（新增，P0）🛟
-* 场景：WebSocket 断线/重连、服务端 crash、props 过期、patch 冲突等。
-* 特性：客户端错误边界、重连时的 `s-once` 重发与状态重建、重试与回退 Hook。
+* **状态**: 已通过 `useLiveConnection` 建立基础。计划在 P1 引入健壮的 Error Boundary。
+
+### 1.6 架构清理与 `s-on:` 规范化 (新增, P0) ✅
+* **描述**: 移除 `solid_opts` 等历史包袱，统一事件前缀为 `s-on:`。
+* **状态**: 已完成 (2026-02-06)。
 
 ---
 

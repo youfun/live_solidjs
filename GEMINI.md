@@ -86,3 +86,8 @@ First-class support for Phoenix Streams, allowing efficient real-time list updat
 
 ### Windows Users
 Configure watchers in `config/dev.exs` to use `cmd /c` for npm commands to ensure Vite starts correctly with `mix phx.server`.
+
+> 详细的 PowerShell ↔ Bash 等效命令、检测片段与 `watchers` 示例已提取为通用文档：参见 `./guides/shell-commands_zh.md`（单一来源，包含可复制的配置与常见坑）。
+
+---
+

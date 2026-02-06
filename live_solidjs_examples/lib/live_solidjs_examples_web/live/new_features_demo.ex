@@ -2,7 +2,7 @@ defmodule LiveSolidjsExamplesWeb.NewFeaturesDemo do
   @moduledoc """
   演示 LiveSolidJS 新增功能：
   - Props Diffing (属性差分优化)
-  - Event Handlers (on:* 事件绑定)
+  - Event Handlers (s-on:* 事件绑定)
   - useLiveEvent (服务器事件订阅)
   - useEventReply (事件响应处理)
   - useLiveNavigation (客户端导航)
