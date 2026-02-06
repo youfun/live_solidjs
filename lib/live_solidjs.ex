@@ -475,10 +475,7 @@ defmodule LiveSolidJS do
 
   defp op_to_string(%Jsonpatch.Operation.Test{}), do: "test"
 
-        defp extract_value(%Jsonpatch.Operation.Remove{}), do: nil
+  defp extract_value(%Jsonpatch.Operation.Remove{}), do: nil
 
-        defp extract_value(op), do: Map.get(op, :value)
-
-  end
-
-  
+  defp extract_value(op), do: Map.get(op, :value)
+end

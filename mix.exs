@@ -2,7 +2,7 @@ defmodule LiveSolidJS.MixProject do
   use Mix.Project
 
   @source_url "https://github.com/youfun/live_solidjs"
-  @version "0.0.1"
+  @version "0.0.2"
 
   def project do
     [

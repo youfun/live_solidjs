@@ -1,7 +1,8 @@
-import { JSX, For, splitProps } from "solid-js";
+import { JSX, splitProps } from "solid-js";
+import { isServer } from "solid-js/web";
 import { cn } from "../lib/utils";
 
-interface DualRangeSliderProps extends JSX.InputHTMLAttributes<HTMLInputElement> {
+interface DualRangeSliderProps {
   labelPosition?: "top" | "bottom";
   label?: (value: number | undefined) => JSX.Element;
   value: [number, number];
@@ -9,9 +10,13 @@ interface DualRangeSliderProps extends JSX.InputHTMLAttributes<HTMLInputElement>
   min?: number;
   max?: number;
   step?: number;
+  name?: string;
+  class?: string;
 }
 
 export const DualRangeSlider = (props: DualRangeSliderProps) => {
+  if (isServer) return null;
+
   const [local, others] = splitProps(props, [
     "class",
     "label",
@@ -23,7 +28,6 @@ export const DualRangeSlider = (props: DualRangeSliderProps) => {
     "step",
   ]);
 
-  const labelPosition = local.labelPosition ?? "top";
   const [minVal, maxVal] = local.value;
 
   return (
@@ -64,4 +68,3 @@ export const DualRangeSlider = (props: DualRangeSliderProps) => {
 };
 
 DualRangeSlider.displayName = "DualRangeSlider";
-

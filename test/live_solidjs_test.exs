@@ -193,7 +193,14 @@ defmodule LiveSolidJSTest do
         "s-once": [:config]
       }
 
-      html = Phoenix.LiveView.TagEngine.component(&LiveSolidJS.solid/1, assigns, {__ENV__.module, __ENV__.function, __ENV__.file, 190}) |> Phoenix.HTML.Safe.to_iodata() |> IO.iodata_to_binary()
+      html =
+        Phoenix.LiveView.TagEngine.component(
+          &LiveSolidJS.solid/1,
+          assigns,
+          {__ENV__.module, __ENV__.function, __ENV__.file, 190}
+        )
+        |> Phoenix.HTML.Safe.to_iodata()
+        |> IO.iodata_to_binary()
 
       doc = Floki.parse_document!(html)
       [root] = Floki.find(doc, "[phx-hook='SolidHook']")

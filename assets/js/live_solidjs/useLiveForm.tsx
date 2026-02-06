@@ -190,12 +190,16 @@ export interface UseLiveFormReturn<T extends object> {
   reset: () => void;
 }
 
+import { isServer } from "solid-js/web";
+
 /**
  * Custom directive for SolidJS to handle Phoenix LiveView form submission.
  * 
  * Usage: <form use:liveSubmit={form}>
  */
 export function liveSubmit(el: HTMLFormElement, formAccessor: Accessor<UseLiveFormReturn<any>>) {
+  if (isServer) return;
+  
   const form = formAccessor();
   
   const handleSubmit = (e: Event) => {

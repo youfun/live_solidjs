@@ -50,10 +50,12 @@ export default function DxDemo(props: DxDemoProps) {
   });
 
   actions.on("scroll_to_bottom", (payload) => {
-    window.scrollTo({ 
-      top: document.documentElement.scrollHeight, 
-      behavior: payload.smooth ? 'smooth' : 'auto' 
-    });
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ 
+        top: document.documentElement.scrollHeight, 
+        behavior: payload.smooth ? 'smooth' : 'auto' 
+      });
+    }
   });
 
   return (
