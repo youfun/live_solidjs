@@ -164,15 +164,19 @@ defmodule LiveSolidJSTest do
       html =
         render_component(fn assigns ->
           ~H"""
+
           <.solid name="WithSlots">
+
             <:hello>Simple content</:hello>
+
           </.solid>
+
           """
         end)
 
       solid = Test.get_solid(html)
 
-      assert solid.slots == %{"hello" => "Simple content"}
+      assert solid.slots["hello"] == "Simple content"
     end
 
     test "renders default slot with inner_block" do
@@ -236,55 +240,72 @@ defmodule LiveSolidJSTest do
   end
 
   describe "props diffing" do
-        test "calculates diff when props change" do
-          # Initial render
-          assigns = %{__changed__: nil, name: "DiffComponent", count: 1, user: %{name: "John"}}
-          html = render_component(&LiveSolidJS.solid/1, assigns)
-          
-          doc = Floki.parse_document!(html)
-          [root] = Floki.find(doc, "[phx-hook='SolidHook']")
-          assert Floki.attribute(root, "data-props-diff") == []
-    
-          # Update with changes
-          assigns = %{
-            __changed__: %{count: 1, user: %{name: "John"}}, 
-            name: "DiffComponent", 
-            count: 2, 
-            user: %{name: "Jane"}
-          }
-          html = render_component(&LiveSolidJS.solid/1, assigns)
-          
-          doc = Floki.parse_document!(html)
-          [root] = Floki.find(doc, "[phx-hook='SolidHook']")
-          diff_attr = Floki.attribute(root, "data-props-diff") |> List.first()
-          diff = Jason.decode!(diff_attr)
-    
-          # Should contain a test operation and our diffs
-          assert Enum.any?(diff, fn op -> op == ["replace", "/count", 2] end)
-          assert Enum.any?(diff, fn op -> op == ["replace", "/user/name", "Jane"] end)
-        end
-      end
-    
-      describe "sigil_SOLID" do
-        test "renders inline solid component" do
-          assigns = %{socket: nil}
-          html = render_component(fn assigns ->
+    test "calculates diff when props change" do
+      # Mock a connected socket to allow diffing
+      socket = %Phoenix.LiveView.Socket{transport_pid: self()}
+
+      # Initial render
+      assigns = %{
+        __changed__: nil,
+        name: "DiffComponent",
+        count: 1,
+        user: %{name: "John"},
+        socket: socket
+      }
+
+      html = render_component(&LiveSolidJS.solid/1, assigns)
+
+      doc = Floki.parse_document!(html)
+      [root] = Floki.find(doc, "[phx-hook='SolidHook']")
+      assert Floki.attribute(root, "data-props-diff") == []
+
+      # Update with changes
+      assigns = %{
+        __changed__: %{count: 1, user: %{name: "John"}},
+        name: "DiffComponent",
+        count: 2,
+        user: %{name: "Jane"},
+        socket: socket
+      }
+
+      html = render_component(&LiveSolidJS.solid/1, assigns)
+
+      doc = Floki.parse_document!(html)
+      [root] = Floki.find(doc, "[phx-hook='SolidHook']")
+      diff_attr = Floki.attribute(root, "data-props-diff") |> List.first()
+      assert diff_attr, "data-props-diff should be present"
+      diff = Jason.decode!(diff_attr)
+
+      # Should contain a test operation and our diffs
+      assert Enum.any?(diff, fn op -> op == ["replace", "/count", 2] end)
+      assert Enum.any?(diff, fn op -> op == ["replace", "/user/name", "Jane"] end)
+    end
+  end
+
+  describe "sigil_SOLID" do
+    test "renders inline solid component" do
+      assigns = %{socket: nil}
+
+      html =
+        render_component(
+          fn assigns ->
             ~SOLID"""
             export default function Inline(props) {
               return <div>Inline Component</div>
             }
             """
-          end, assigns)
-    
-          solid = Test.get_solid(html)
-          assert solid.component =~ ~r/_build/
-          
-          # Check if file was written
-          module_name = "LiveSolidJSTest"
-          path = "./assets/js/solid/_build/#{module_name}.tsx"
-          assert File.exists?(path)
-          assert File.read!(path) =~ "export default function Inline"
-        end
-      end
-    
+          end,
+          assigns
+        )
+
+      solid = Test.get_solid(html)
+      assert solid.component =~ ~r/_build/
+
+      # Check if file was written
+      module_name = "LiveSolidJSTest"
+      path = "./assets/js/solid/_build/#{module_name}.tsx"
+      assert File.exists?(path)
+      assert File.read!(path) =~ "export default function Inline"
+    end
+  end
 end

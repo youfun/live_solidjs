@@ -151,6 +151,34 @@ describe("getHooks", () => {
       expect((hookContext as any)._streamKeys.has("users")).toBe(true);
     });
 
+    it("should parse event handlers from data-event-handlers", () => {
+      const handlers = {
+        "s-on:click": "clicked",
+        "s-on:submit": { event: "saved", payload: { id: 1 } },
+      };
+      
+      const element = createMockElement({
+        "data-name": "MockComponent",
+        "data-props": JSON.stringify({}),
+        "data-event-handlers": JSON.stringify(handlers),
+        "data-streams-diff": JSON.stringify([]),
+      });
+      
+      const hookContext = createMockHookContext(element);
+      hooks.SolidHook.mounted?.call(hookContext);
+      
+      const eventHandlers = (hookContext as any)._eventHandlers;
+      expect(eventHandlers).toHaveProperty("onClick");
+      expect(eventHandlers).toHaveProperty("onSubmit");
+      
+      // Test trigger
+      eventHandlers.onClick();
+      expect(hookContext.pushEvent).toHaveBeenCalledWith("clicked");
+      
+      eventHandlers.onSubmit({ extra: "data" });
+      expect(hookContext.pushEvent).toHaveBeenCalledWith("saved", { id: 1, extra: "data" });
+    });
+
     it("should handle slots data", () => {
       const slots = {
         default: btoa("<p>Slot content</p>"),
@@ -281,6 +309,31 @@ describe("getHooks", () => {
       
       // Items should still be there since it's a stream
       expect((hookContext as any)._props.items).toBe(initialItems);
+    });
+
+    it("should apply data-props-diff patches", () => {
+      // First mount
+      const initialProps = { count: 1, user: { name: "John" } };
+      const element = createMockElement({
+        "data-name": "MockComponent",
+        "data-props": JSON.stringify(initialProps),
+        "data-streams-diff": JSON.stringify([]),
+      });
+      
+      const hookContext = createMockHookContext(element);
+      hooks.SolidHook.mounted?.call(hookContext);
+      
+      // Apply diff
+      const diff = [
+        ["replace", "/count", 2],
+        ["replace", "/user/name", "Jane"],
+      ];
+      element.setAttribute("data-props-diff", JSON.stringify(diff));
+      element.setAttribute("data-streams-diff", JSON.stringify([]));
+      hooks.SolidHook.updated?.call(hookContext);
+      
+      expect((hookContext as any)._props.count).toBe(2);
+      expect((hookContext as any)._props.user.name).toBe("Jane");
     });
 
     it("should apply streams diff updates", () => {

@@ -474,17 +474,10 @@ defmodule LiveSolidJS do
 
   defp op_to_string(%Jsonpatch.Operation.Test{}), do: "test"
 
-  defp extract_value(%Jsonpatch.Operation.Remove{}), do: nil
+        defp extract_value(%Jsonpatch.Operation.Remove{}), do: nil
 
-  defp extract_value(op), do: Map.get(op, :value)
+        defp extract_value(op), do: Map.get(op, :value)
 
-  # this function tells which field of the struct should be used as a key for the diff
+  end
 
-  # right now it's hardcoded as id, maybe in the future I'll add a way to configure it,
-
-  # depending on the user's needs
-
-  defp object_hash(%{id: id}), do: id
-
-  defp object_hash(_), do: nil
-end
+  
