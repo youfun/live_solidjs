@@ -339,10 +339,10 @@ defimpl LiveSolidJS.Encoder, for: Phoenix.HTML.Form do
 
     cond do
       backend != nil and count != nil and Code.ensure_loaded?(Gettext) ->
-        apply(Gettext, :dngettext, [backend, "errors", msg, msg, count, opts])
+        Gettext.dngettext(backend, "errors", msg, msg, count, opts)
 
       backend != nil and Code.ensure_loaded?(Gettext) ->
-        apply(Gettext, :dgettext, [backend, "errors", msg, opts])
+        Gettext.dgettext(backend, "errors", msg, opts)
 
       true ->
         Enum.reduce(opts, msg, fn {key, value}, acc ->

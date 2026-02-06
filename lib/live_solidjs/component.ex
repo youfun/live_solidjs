@@ -194,8 +194,7 @@ defmodule LiveSolidJS.Component do
     events_name = Keyword.get(opts, :events, "#{component_name}Events")
 
     props_lines =
-      schema.prop_order
-      |> Enum.map(fn name ->
+      Enum.map_join(schema.prop_order, "\n", fn name ->
         info = Map.fetch!(schema.props, name)
         ts_type = prop_type_to_ts(info.type)
         optional = if info.required, do: "", else: "?"
@@ -209,12 +208,11 @@ defmodule LiveSolidJS.Component do
           line
         end
       end)
-      |> Enum.join("\n")
 
     events_lines =
       case schema.emits do
         [] -> "never"
-        emits -> emits |> Enum.map(&inspect(to_string(&1))) |> Enum.join(" | ")
+        emits -> Enum.map_join(emits, " | ", &inspect(to_string(&1)))
       end
 
     [

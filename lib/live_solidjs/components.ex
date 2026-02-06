@@ -2,8 +2,8 @@ defmodule LiveSolidJS.Components do
   @moduledoc """
   Automatically generate Elixir component functions for SolidJS components.
 
-  This module scans specified directories for SolidJS component files and 
-  generates corresponding Elixir component functions that can be used in 
+  This module scans specified directories for SolidJS component files and
+  generates corresponding Elixir component functions that can be used in
   LiveView templates.
 
   ## Usage
@@ -11,7 +11,7 @@ defmodule LiveSolidJS.Components do
       defmodule MyAppWeb.MyLive do
         use MyAppWeb, :live_view
         use LiveSolidJS.Components, solid_root: ["./assets/js/components"]
-        
+
         def render(assigns) do
           ~H\"\"\"
           <.Counter count={@count} />
@@ -73,8 +73,7 @@ defmodule LiveSolidJS.Components do
       expanded_root
       |> Path.join("**/*")
       |> Path.wildcard()
-      |> Enum.filter(&Regex.match?(pattern, &1))
-      |> Enum.filter(&File.regular?/1)
+      |> Enum.filter(fn path -> Regex.match?(pattern, path) and File.regular?(path) end)
       |> Enum.map(fn path ->
         component_name = extract_component_name(path, expanded_root)
         {component_name, path}

@@ -14,12 +14,8 @@ defmodule LiveSolidJS.SSR.NodeJS do
 
     if Code.ensure_loaded?(NodeJS) do
       try do
-        # Dynamically apply the NodeJS.call!/3 to avoid compiler warning
-        apply(NodeJS, :call!, [
-          {filename, "render"},
-          [name, props, slots],
-          [binary: true, esm: true]
-        ])
+        # Module is ensured loaded at runtime — call directly
+        NodeJS.call!({filename, "render"}, [name, props, slots], [binary: true, esm: true])
       catch
         :exit, {:noproc, _} ->
           message = """

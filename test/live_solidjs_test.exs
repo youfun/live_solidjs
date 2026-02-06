@@ -6,6 +6,9 @@ defmodule LiveSolidJSTest do
   import Phoenix.LiveViewTest
 
   alias LiveSolidJS.Test
+  alias Phoenix.LiveView.TagEngine
+  alias Phoenix.LiveView.Socket
+  alias Phoenix.HTML.Safe
 
   doctest LiveSolidJS
 
@@ -164,7 +167,7 @@ defmodule LiveSolidJSTest do
 
     test "sends once props on initial connected mount" do
       # Mock a connected socket
-      socket = %Phoenix.LiveView.Socket{transport_pid: self()}
+      socket = %Socket{transport_pid: self()}
       # __changed__: nil makes it 'init'
       html = render_component(&once_component/1, %{socket: socket, __changed__: nil})
 
@@ -181,7 +184,7 @@ defmodule LiveSolidJSTest do
     end
 
     test "does NOT include s-once props in props_diff even if changed" do
-      socket = %Phoenix.LiveView.Socket{transport_pid: self()}
+      socket = %Socket{transport_pid: self()}
 
       # Directly call the component function with manual __changed__ to test logic
       assigns = %{
@@ -194,12 +197,12 @@ defmodule LiveSolidJSTest do
       }
 
       html =
-        Phoenix.LiveView.TagEngine.component(
+        TagEngine.component(
           &LiveSolidJS.solid/1,
           assigns,
           {__ENV__.module, __ENV__.function, __ENV__.file, 190}
         )
-        |> Phoenix.HTML.Safe.to_iodata()
+        |> Safe.to_iodata()
         |> IO.iodata_to_binary()
 
       doc = Floki.parse_document!(html)
