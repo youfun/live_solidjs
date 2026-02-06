@@ -48,7 +48,6 @@ defmodule LiveSolidJS.MixProject do
       {:credo, "~> 1.7", only: [:dev, :test]},
       {:ex_doc, "~> 0.38", only: :dev, runtime: false, warn_if_outdated: true},
 
-
       # dev dependencies
       {:mix_test_watch, "~> 1.0", only: [:dev, :test], runtime: false},
       {:expublish, "~> 2.5", only: [:dev], runtime: false},
@@ -56,8 +55,6 @@ defmodule LiveSolidJS.MixProject do
       {:makeup_html, "~> 0.1.0", only: :dev, runtime: false},
       {:styler, "~> 1.5", only: [:dev, :test], runtime: false},
       {:git_ops, "~> 2.8.0", only: [:dev]}
-
-
     ]
   end
 

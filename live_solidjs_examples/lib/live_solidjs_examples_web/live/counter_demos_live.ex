@@ -8,14 +8,14 @@ defmodule LiveSolidjsExamplesWeb.CounterDemosLive do
 
   def render(assigns) do
     ~H"""
-    <.solid 
-      name="CounterDemos" 
+    <.solid
+      name="CounterDemos"
       count={@count}
       active_tab={@active_tab}
       on:increment={JS.push("increment")}
       on:decrement={JS.push("decrement")}
       on:reset={JS.push("reset")}
-      on:change_tab={JS.push("change_tab", value: %{tab: "$event"})}
+      on:change_tab={JS.push("change_tab")}
       socket={@socket}
       ssr={false}
     />
@@ -25,54 +25,51 @@ defmodule LiveSolidjsExamplesWeb.CounterDemosLive do
   def mount(_params, _session, socket) do
     require Logger
     Logger.info("🚀 CounterDemosLive mounted")
-    {:ok, 
+    {:ok,
      socket
      |> assign(:count, 10)
      |> assign(:active_tab, "phx-click")
     }
   end
 
-  # 处理 phx-click 和 pushEvent 方式的事件
-  def handle_event("set_count", %{"value" => number}, socket) when is_integer(number) do
-    require Logger
-    Logger.info("📊 set_count (integer): #{number}, current: #{socket.assigns.count}")
-    {:noreply, assign(socket, :count, number)}
+  # 统一参数解析辅助函数
+  defp parse_int(val) when is_integer(val), do: val
+  defp parse_int(val) when is_binary(val) do
+    case Integer.parse(val) do
+      {int, _} -> int
+      :error -> 0
+    end
   end
+  defp parse_int(_), do: 0
 
-  def handle_event("set_count", %{"value" => number}, socket) when is_binary(number) do
-    require Logger
-    new_count = String.to_integer(number)
-    Logger.info("📊 set_count (string): #{number} -> #{new_count}, current: #{socket.assigns.count}")
-    {:noreply, assign(socket, :count, new_count)}
-  end
-
-  # 处理 on:* event handlers 方式的事件 (带 amount 参数)
-  def handle_event("increment", %{"amount" => amount}, socket) when is_integer(amount) do
-    require Logger
+  # 处理 phx-click 方式的增减事件（使用 phx-value-amount）
+  def handle_event("increment_by_amount", %{"amount" => amount}, socket) do
+    amount = parse_int(amount)
     new_count = socket.assigns.count + amount
-    Logger.info("➕ increment event received with amount: #{amount}, #{socket.assigns.count} -> #{new_count}")
     {:noreply, assign(socket, :count, new_count)}
   end
 
-  def handle_event("decrement", %{"amount" => amount}, socket) when is_integer(amount) do
-    require Logger
+  def handle_event("decrement_by_amount", %{"amount" => amount}, socket) do
+    amount = parse_int(amount)
     new_count = socket.assigns.count - amount
-    Logger.info("➖ decrement event received with amount: #{amount}, #{socket.assigns.count} -> #{new_count}")
     {:noreply, assign(socket, :count, new_count)}
   end
 
-  # 兜底：没有 amount 参数时默认使用 1
+  # 处理 on:* event handlers 方式的事件
   def handle_event("increment", params, socket) do
-    require Logger
-    Logger.warning("➕ increment without amount, params: #{inspect(params)}, using default 1")
-    new_count = socket.assigns.count + 1
+    amount = Map.get(params, "amount", 1) |> parse_int()
+    # 如果解析结果为0（且原意不是0），说明可能默认值应该是1
+    amount = if amount == 0, do: 1, else: amount
+    
+    new_count = socket.assigns.count + amount
     {:noreply, assign(socket, :count, new_count)}
   end
 
   def handle_event("decrement", params, socket) do
-    require Logger
-    Logger.warning("➖ decrement without amount, params: #{inspect(params)}, using default 1")
-    new_count = socket.assigns.count - 1
+    amount = Map.get(params, "amount", 1) |> parse_int()
+    amount = if amount == 0, do: 1, else: amount
+
+    new_count = socket.assigns.count - amount
     {:noreply, assign(socket, :count, new_count)}
   end
 

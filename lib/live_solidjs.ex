@@ -26,7 +26,6 @@ defmodule LiveSolidJS do
     use_streams = Enum.any?(assigns, fn {_k, v} -> match?(%LiveStream{}, v) end)
     use_diff = Map.get(assigns, :diff, true)
 
-
     # we manually compute __changed__ for the computed props and slots so it's not sent without reason
     {props, props_changed?} = extract(assigns, :props)
     {event_handlers, handlers_changed?} = extract(assigns, :handlers)
@@ -39,40 +38,45 @@ defmodule LiveSolidJS do
 
     # On initial render: include stream keys initialized as empty arrays in props
     # On subsequent renders: exclude stream keys from props entirely (streams are sent via streams_diff only)
-    props_to_send = if init or dead do
-      # Initial render: include stream keys as empty arrays
-      Enum.reduce(streams, props, fn {key, _}, acc -> Map.put_new(acc, key, []) end)
-    else
-      # Subsequent renders: exclude stream keys completely
-      stream_keys = Map.keys(streams)
-      Map.drop(props, stream_keys)
-    end
+    props_to_send =
+      if init or dead do
+        # Initial render: include stream keys as empty arrays
+        Enum.reduce(streams, props, fn {key, _}, acc -> Map.put_new(acc, key, []) end)
+      else
+        # Subsequent renders: exclude stream keys completely
+        stream_keys = Map.keys(streams)
+        Map.drop(props, stream_keys)
+      end
 
     # Always encode props for SSR and internal use
     encoded_props = Encoder.encode(props_to_send)
 
     # Calculate props diff for subsequent renders when diff is enabled
-    {props_data, props_diff_data} = if use_diff and not (init or dead) and props_changed? do
-      # Get previous props from process dictionary
-      prev_props_key = {:live_solidjs_prev_props, component_name}
-      prev_props = Process.get(prev_props_key, %{})
-      
-      # Calculate diff using jsonpatch
-      props_diff = calculate_props_diff(prev_props, encoded_props)
-      
-      # Store current props for next render
-      Process.put(prev_props_key, encoded_props)
-      
-      {nil, props_diff}
-    else
-      # Initial render or diff disabled: send full props
-      if not (init or dead) do
-        # Store props for future diffs
+    {props_data, props_diff_data} =
+      if use_diff and not (init or dead) and props_changed? do
+        # Get previous props from process dictionary
         prev_props_key = {:live_solidjs_prev_props, component_name}
+        prev_props = Process.get(prev_props_key, %{})
+
+        # Calculate diff using jsonpatch
+        props_diff = calculate_props_diff(prev_props, encoded_props)
+
+        # Store current props for next render
         Process.put(prev_props_key, encoded_props)
+
+        {nil, props_diff}
+      else
+        # Initial render or diff disabled: send full props
+        if not (init or dead) do
+          # Store props for future diffs
+          prev_props_key = {:live_solidjs_prev_props, component_name}
+          Process.put(prev_props_key, encoded_props)
+        end
+
+        {encoded_props, nil}
       end
-      {encoded_props, nil}
-    end
+
+    handlers_send? = handlers_changed? or init or dead
 
     assigns =
       assigns
@@ -82,7 +86,10 @@ defmodule LiveSolidJS do
       |> Map.put(:props_diff, props_diff_data)
       |> Map.put(:props_changed?, props_changed?)
       |> Map.put(:__encoded_props, encoded_props)
-      |> Map.put(:event_handlers, if(handlers_changed?, do: Encoder.encode(event_handlers), else: %{}))
+      |> Map.put(
+        :event_handlers,
+        if(handlers_send?, do: Encoder.encode(event_handlers), else: %{})
+      )
       |> Map.put(:streams_diff, Enum.map(streams_diff, &prepare_diff/1))
       |> Map.put(:slots, if(slots_changed?, do: Slots.rendered_slot_map(slots), else: %{}))
 
@@ -93,7 +100,7 @@ defmodule LiveSolidJS do
       %{
         props: props_data != nil,
         props_diff: props_diff_data != nil,
-        event_handlers: handlers_changed?,
+        event_handlers: handlers_send?,
         slots: slots_changed?,
         ssr_render: render_ssr?,
         streams_diff: use_streams
@@ -108,9 +115,9 @@ defmodule LiveSolidJS do
     # It's important to not add extra `\n` in the inner div or it will break hydration
     # Generate a stable ID for the component
     component_id = assigns[:id] || id(component_name)
-    
+
     assigns = Map.put(assigns, :__component_id, component_id)
-    
+
     ~H"""
     <div
       id={@__component_id}
@@ -129,20 +136,20 @@ defmodule LiveSolidJS do
 
   @doc """
   Define inline SolidJS component code using the ~SOLID sigil.
-  
+
   This sigil writes the SolidJS component code to a file and renders it.
   The component file is created in `assets/js/solid/_build/` directory.
-  
+
   ## Example
-  
+
       defmodule MyAppWeb.CounterLive do
         use MyAppWeb, :live_view
         import LiveSolidJS
-        
+
         def render(assigns) do
           ~SOLID\"\"\"
           import { createSignal } from "solid-js"
-          
+
           export default function Counter(props) {
             const [count, setCount] = createSignal(props.count || 0)
             return <button onClick={() => setCount(c => c + 1)}>{count()}</button>
@@ -184,8 +191,9 @@ defmodule LiveSolidJS do
     end)
   end
 
-  defp normalize_key(key, _val) when key in ~w(id class ssr diff name socket __changed__ __given__)a,
-    do: :special
+  defp normalize_key(key, _val)
+       when key in ~w(id class ssr diff name socket __changed__ __given__)a,
+       do: :special
 
   defp normalize_key(_key, [%{__slot__: _}]), do: :slots
   defp normalize_key(_key, %LiveStream{}), do: :streams
@@ -290,21 +298,43 @@ defmodule LiveSolidJS do
   defp prepare_diff(%{op: op, path: p}), do: [op, p]
 
   # Calculate props diff using jsonpatch
-  defp calculate_props_diff(prev_props, current_props) when is_map(prev_props) and is_map(current_props) do
-    case Jsonpatch.diff(prev_props, current_props) do
-      {:ok, patches} -> Enum.map(patches, &normalize_patch/1)
-      _ -> []
-    end
+  defp calculate_props_diff(prev_props, current_props)
+       when is_map(prev_props) and is_map(current_props) do
+    patches = Jsonpatch.diff(prev_props, current_props)
+    Enum.map(patches, &normalize_patch/1)
   end
 
   defp calculate_props_diff(_prev_props, _current_props), do: []
 
   # Normalize jsonpatch format to our compact format
+  # Handle both map format and struct format
   defp normalize_patch(%{"op" => op, "path" => path, "value" => value}) do
     [op, path, value]
   end
 
   defp normalize_patch(%{"op" => op, "path" => path}) do
     [op, path]
+  end
+
+  defp normalize_patch(%{op: op, path: path, value: value}) do
+    [Atom.to_string(op), path, value]
+  end
+
+  defp normalize_patch(patch) when is_struct(patch) do
+    # Handle Jsonpatch.Operation.* structs (e.g., Jsonpatch.Operation.Replace)
+    op = patch.__struct__ |> Module.split() |> List.last() |> String.downcase()
+    path = Map.get(patch, :path)
+
+    case Map.get(patch, :value) do
+      nil -> [op, path]
+      value -> [op, path, value]
+    end
+  end
+
+  defp normalize_patch(patch) do
+    # Fallback for unknown formats
+    require Logger
+    Logger.warning("Unknown patch format: #{inspect(patch)}")
+    []
   end
 end

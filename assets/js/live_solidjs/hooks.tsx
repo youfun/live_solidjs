@@ -75,8 +75,56 @@ function getHookMethods(hook: SolidHookInstance): LiveProps {
 function parseEventHandlers(
   handlers: Record<string, any>,
   pushEvent: (event: string, payload?: any, callback?: (reply: any) => void) => void
-): Record<string, (event?: Event) => void> {
-  const result: Record<string, (event?: Event) => void> = {};
+): Record<string, (payload?: any) => void> {
+  const result: Record<string, (payload?: any) => void> = {};
+
+  const resolvePayload = (template: any, payload: any) => {
+    if (payload === undefined) {
+      return template;
+    }
+
+    if (template === undefined || template === null) {
+      return payload;
+    }
+
+    if (template === "$event") {
+      return payload;
+    }
+
+    if (typeof template === "object" && !Array.isArray(template)) {
+      let hasEventToken = false;
+      const next: Record<string, any> = {};
+
+      for (const [key, value] of Object.entries(template)) {
+        if (value === "$event") {
+          next[key] = payload;
+          hasEventToken = true;
+        } else {
+          next[key] = value;
+        }
+      }
+
+      if (hasEventToken) {
+        return next;
+      }
+
+      if (payload && typeof payload === "object" && !Array.isArray(payload)) {
+        return { ...template, ...payload };
+      }
+    }
+
+    return payload;
+  };
+
+  const pushWithPayload = (event: string, template: any, payload: any) => {
+    const resolved = resolvePayload(template, payload);
+    if (resolved === undefined) {
+      pushEvent(event);
+      return;
+    }
+
+    pushEvent(event, resolved);
+  };
 
   for (const [key, value] of Object.entries(handlers)) {
     // Normalize event name: "on:click" or "on-click" -> "onClick"
@@ -87,18 +135,18 @@ function parseEventHandlers(
 
     if (typeof value === 'string') {
       // Simple string: push event with that name
-      result[handlerName] = () => {
-        pushEvent(value);
+      result[handlerName] = (payload?: any) => {
+        pushWithPayload(value, undefined, payload);
       };
     } else if (Array.isArray(value)) {
       // Phoenix JS.ops array format: [["push", {event: "...", value: {...}}], ...]
-      result[handlerName] = () => {
+      result[handlerName] = (payload?: any) => {
         for (const op of value) {
           if (Array.isArray(op) && op.length >= 2) {
             const [opName, opData] = op;
             if (opName === 'push' && opData && typeof opData === 'object') {
               // Phoenix JS.push() format: ["push", {event: "event_name", value: {...}}]
-              pushEvent(opData.event, opData.value || {});
+              pushWithPayload(opData.event, opData.value, payload);
             }
           }
         }
@@ -106,8 +154,8 @@ function parseEventHandlers(
     } else if (typeof value === 'object' && value !== null) {
       // Object with event/payload structure
       if (value.event) {
-        result[handlerName] = () => {
-          pushEvent(value.event, value.payload || {});
+        result[handlerName] = (payload?: any) => {
+          pushWithPayload(value.event, value.payload, payload);
         };
       }
     }
@@ -129,8 +177,18 @@ export function getHooks(components: ComponentMap): { SolidHook: ViewHook } {
       const initialProps = getAttributeJson(this.el, "data-props");
       const hookMethods = getHookMethods(this);
 
-      // Create a store for reactive props
-      const [props, setProps] = createStore(initialProps);
+      // Parse event handlers BEFORE creating the store
+      const eventHandlersRaw = getAttributeJson(this.el, "data-event-handlers");
+      const eventHandlerProps = parseEventHandlers(eventHandlersRaw, this.pushEvent.bind(this));
+      
+      // Store parsed handlers for updates
+      this._eventHandlers = eventHandlerProps;
+
+      // ✅ Merge event handlers into initial props BEFORE creating the store
+      const propsWithHandlers = { ...initialProps, ...eventHandlerProps };
+
+      // Create a store for reactive props with handlers already included
+      const [props, setProps] = createStore(propsWithHandlers);
       this._setProps = setProps;
       this._props = props;
 
@@ -147,18 +205,6 @@ export function getHooks(components: ComponentMap): { SolidHook: ViewHook } {
 
       // Apply initial stream diff if present
       applyPatch(props, initialStreamsDiff);
-
-      // Parse and merge event handlers into props
-      const eventHandlersRaw = getAttributeJson(this.el, "data-event-handlers");
-      const eventHandlerProps = parseEventHandlers(eventHandlersRaw, this.pushEvent.bind(this));
-      
-      // Store parsed handlers for updates
-      this._eventHandlers = eventHandlerProps;
-      
-      // Merge event handlers into props
-      for (const [key, handler] of Object.entries(eventHandlerProps)) {
-        setProps(key, handler);
-      }
 
       const isSSR = this.el.hasAttribute("data-ssr");
 
@@ -201,6 +247,7 @@ export function getHooks(components: ComponentMap): { SolidHook: ViewHook } {
         
         if (propsDiffAttr && propsDiffAttr !== "null") {
           const propsDiff = JSON.parse(propsDiffAttr);
+          
           if (propsDiff && propsDiff.length > 0) {
             // Apply props diff using JSON patch
             const patches = propsDiff.map(([op, path, value]: [string, string, any]) => ({

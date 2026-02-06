@@ -195,14 +195,7 @@ export default function NewFeaturesDemo(props: Props) {
             已完成: {props.todos.filter(t => t.completed).length} 个
           </div>
 
-          {/* 计数器演示 */}
-          <div class="mt-6 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
-            <h3 class="font-bold text-yellow-800 mb-2">📊 计数器演示</h3>
-     
-            <p class="mt-2 text-sm text-yellow-700">
-              on:* Event Handlers 演示请访问 <a href="/event-handler-demo" class="underline font-medium">/event-handler-demo</a>
-            </p>
-          </div>
+         
         </div>
       </Show>
 

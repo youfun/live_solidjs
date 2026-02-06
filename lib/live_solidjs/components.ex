@@ -1,13 +1,13 @@
 defmodule LiveSolidJS.Components do
   @moduledoc """
   Automatically generate Elixir component functions for SolidJS components.
-  
+
   This module scans specified directories for SolidJS component files and 
   generates corresponding Elixir component functions that can be used in 
   LiveView templates.
-  
+
   ## Usage
-  
+
       defmodule MyAppWeb.MyLive do
         use MyAppWeb, :live_view
         use LiveSolidJS.Components, solid_root: ["./assets/js/components"]
@@ -19,9 +19,9 @@ defmodule LiveSolidJS.Components do
           \"\"\"
         end
       end
-  
+
   ## Options
-  
+
     * `:solid_root` - List of directories to scan for SolidJS components
     * `:component_pattern` - Regex pattern to match component files (default: ~r/\\.tsx?$/)
   """
@@ -41,7 +41,7 @@ defmodule LiveSolidJS.Components do
         quote do
           @doc """
           Renders the `#{unquote(name)}` SolidJS component.
-          
+
           All assigns are passed as props to the component.
           """
           def unquote(function_name)(assigns) do
@@ -87,7 +87,7 @@ defmodule LiveSolidJS.Components do
 
   defp extract_component_name(path, root) do
     relative = Path.relative_to(path, root)
-    
+
     # Remove extension and get base name
     base =
       relative

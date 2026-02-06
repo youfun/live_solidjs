@@ -169,7 +169,10 @@ defimpl LiveSolidJS.Encoder, for: Phoenix.HTML.Form do
     # - if there are not changes and no params, we should use the data
     # it's a bit tricky, because we need to traverse embeds and assocs
     defp collect_changeset_values(%Ecto.Changeset{} = source, opts) do
-      data = Map.new(source.types, fn {field, type} -> {field, get_field_value(source, field, type, opts)} end)
+      data =
+        Map.new(source.types, fn {field, type} ->
+          {field, get_field_value(source, field, type, opts)}
+        end)
 
       result = if is_struct(source.data), do: Map.merge(source.data, data), else: data
 
@@ -177,7 +180,8 @@ defimpl LiveSolidJS.Encoder, for: Phoenix.HTML.Form do
       Map.delete(result, :__meta__)
     end
 
-    defp get_field_value(source, field, {tag, %{cardinality: :one}}, opts) when tag in @relations do
+    defp get_field_value(source, field, {tag, %{cardinality: :one}}, opts)
+         when tag in @relations do
       case Map.fetch(source.changes, field) do
         {:ok, nil} ->
           nil
@@ -202,7 +206,8 @@ defimpl LiveSolidJS.Encoder, for: Phoenix.HTML.Form do
       end
     end
 
-    defp get_field_value(source, field, {tag, %{cardinality: :many}}, opts) when tag in @relations do
+    defp get_field_value(source, field, {tag, %{cardinality: :many}}, opts)
+         when tag in @relations do
       case Map.fetch(source.changes, field) do
         {:ok, changesets} ->
           changesets
@@ -292,7 +297,9 @@ defimpl LiveSolidJS.Encoder, for: Phoenix.HTML.Form do
                   end)
 
                 # Only include the field if there are any errors in the list
-                if Enum.all?(list_errors, &is_nil/1), do: acc, else: Map.put(acc, field, list_errors)
+                if Enum.all?(list_errors, &is_nil/1),
+                  do: acc,
+                  else: Map.put(acc, field, list_errors)
 
               _other ->
                 acc
@@ -304,7 +311,9 @@ defimpl LiveSolidJS.Encoder, for: Phoenix.HTML.Form do
       end)
     end
 
-    def encode_form_errors(%{impl: Phoenix.HTML.FormData.Ecto.Changeset, source: changeset} = _form) do
+    def encode_form_errors(
+          %{impl: Phoenix.HTML.FormData.Ecto.Changeset, source: changeset} = _form
+        ) do
       if changeset.action in [nil, :new] do
         %{}
       else
@@ -319,7 +328,9 @@ defimpl LiveSolidJS.Encoder, for: Phoenix.HTML.Form do
   end
 
   defp translate_errors(errors) do
-    Map.new(errors, fn {field, error} -> {field, error |> List.wrap() |> Enum.map(&translate_error/1)} end)
+    Map.new(errors, fn {field, error} ->
+      {field, error |> List.wrap() |> Enum.map(&translate_error/1)}
+    end)
   end
 
   defp translate_error({msg, opts}) do
@@ -335,7 +346,11 @@ defimpl LiveSolidJS.Encoder, for: Phoenix.HTML.Form do
 
       true ->
         Enum.reduce(opts, msg, fn {key, value}, acc ->
-          String.replace(acc, "%{#{key}}", value |> List.wrap() |> Enum.map_join(", ", &to_string/1))
+          String.replace(
+            acc,
+            "%{#{key}}",
+            value |> List.wrap() |> Enum.map_join(", ", &to_string/1)
+          )
         end)
     end
   end
