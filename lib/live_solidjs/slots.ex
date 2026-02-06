@@ -4,17 +4,17 @@ defmodule LiveSolidJS.Slots do
   import Phoenix.Component
 
   @doc false
+  def rendered_slot_map(assigns) when assigns == %{}, do: %{}
+
   def rendered_slot_map(assigns) do
     for(
       {key, [%{__slot__: _}] = slot} <- assigns,
       into: %{},
       do:
         case(key) do
-          :inner_block ->
-            {:default, render(%{slot: slot})}
-
-          slot_name ->
-            raise "Unsupported slot: #{slot_name}, only one default slot is supported, passed as SolidJS children."
+          :default -> raise "Instead of using <:default> use <:inner_block> slot"
+          :inner_block -> {:default, render(%{slot: slot})}
+          slot_name -> {slot_name, render(%{slot: slot})}
         end
     )
   end

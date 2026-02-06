@@ -5,14 +5,11 @@ import type { LiveProps } from "./index.d.mts";
 export function getComponentTree(
   Component: (props: any) => JSX.Element,
   props: Record<string, any>,
-  hookMethods: LiveProps,
-  children: (() => JSX.Element) | JSX.Element
+  hookMethods: LiveProps
 ): JSX.Element {
   return (
     <LiveSolidJSProvider {...hookMethods}>
-      <Component {...props}>
-        {children}
-      </Component>
+      <Component {...props} />
     </LiveSolidJSProvider>
   );
 }

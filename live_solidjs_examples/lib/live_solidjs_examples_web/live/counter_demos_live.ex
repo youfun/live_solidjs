@@ -12,12 +12,13 @@ defmodule LiveSolidjsExamplesWeb.CounterDemosLive do
       name="CounterDemos"
       count={@count}
       active_tab={@active_tab}
-      on:increment={JS.push("increment")}
-      on:decrement={JS.push("decrement")}
-      on:reset={JS.push("reset")}
-      on:change_tab={JS.push("change_tab")}
+      s-on:increment={JS.push("increment")}
+      s-on:decrement={JS.push("decrement")}
+      s-on:reset={JS.push("reset")}
+      s-on:change_tab={JS.push("change_tab")}
       socket={@socket}
-      ssr={false}
+      s-ssr={false}
+      s-debug={true}
     />
     """
   end

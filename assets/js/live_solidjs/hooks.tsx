@@ -47,16 +47,19 @@ function getDiff(el: HTMLElement, attributeName: string): Operation[] {
   }));
 }
 
-function getChildren(hook: SolidHookInstance): (() => JSX.Element) | [] {
-  const dataSlots = getAttributeJson(hook.el, "data-slots");
+function getSlots(el: HTMLElement): Record<string, () => JSX.Element> {
+  const dataSlots = getAttributeJson(el, "data-slots") || {};
+  const result: Record<string, () => JSX.Element> = {};
 
-  if (!dataSlots?.default) {
-    return [];
+  for (const [key, base64] of Object.entries(dataSlots)) {
+    if (base64) {
+      // Decode base64 and trim
+      const html = atob(base64 as string).trim();
+      result[key] = () => <div innerHTML={html} />;
+    }
   }
 
-  return () => (
-    <div innerHTML={atob(dataSlots.default).trim()} />
-  );
+  return result;
 }
 
 function getHookMethods(hook: SolidHookInstance): LiveProps {
@@ -127,9 +130,9 @@ function parseEventHandlers(
   };
 
   for (const [key, value] of Object.entries(handlers)) {
-    // Normalize event name: "on:click" or "on-click" -> "onClick"
+    // Normalize event name: "s-on:click" -> "onClick"
     const eventName = key
-      .replace(/^on[:-]/, '')
+      .replace(/^s-on:/, '')
       .replace(/-([a-z])/g, (_, c) => c.toUpperCase());
     const handlerName = `on${eventName.charAt(0).toUpperCase()}${eventName.slice(1)}`;
 
@@ -167,6 +170,7 @@ function parseEventHandlers(
 export function getHooks(components: ComponentMap): { SolidHook: ViewHook } {
   const SolidHook: any = {
     mounted() {
+      const debug = this.el.getAttribute("data-debug") === "true";
       const componentName = this.el.getAttribute("data-name");
       if (!componentName) {
         throw new Error("Component name must be provided");
@@ -177,6 +181,12 @@ export function getHooks(components: ComponentMap): { SolidHook: ViewHook } {
       const initialProps = getAttributeJson(this.el, "data-props");
       const hookMethods = getHookMethods(this);
 
+      if (debug) {
+        console.group(`[LiveSolidJS] 🚀 Mounted: ${componentName}`);
+        console.log("Initial Props:", initialProps);
+        console.groupEnd();
+      }
+
       // Parse event handlers BEFORE creating the store
       const eventHandlersRaw = getAttributeJson(this.el, "data-event-handlers");
       const eventHandlerProps = parseEventHandlers(eventHandlersRaw, this.pushEvent.bind(this));
@@ -184,10 +194,19 @@ export function getHooks(components: ComponentMap): { SolidHook: ViewHook } {
       // Store parsed handlers for updates
       this._eventHandlers = eventHandlerProps;
 
-      // ✅ Merge event handlers into initial props BEFORE creating the store
-      const propsWithHandlers = { ...initialProps, ...eventHandlerProps };
+      // Get slots
+      const slots = getSlots(this.el);
+      const { default: children, ...namedSlots } = slots;
 
-      // Create a store for reactive props with handlers already included
+      // ✅ Merge event handlers, named slots, and children into initial props
+      const propsWithHandlers = { 
+        ...initialProps, 
+        ...eventHandlerProps, 
+        ...namedSlots,
+        children: children || []
+      };
+
+      // Create a store for reactive props
       const [props, setProps] = createStore(propsWithHandlers);
       this._setProps = setProps;
       this._props = props;
@@ -214,13 +233,11 @@ export function getHooks(components: ComponentMap): { SolidHook: ViewHook } {
         renderTarget = this.el;
       }
 
-      // ✅ Create component tree as a function to be called inside render/hydrate
-      // This ensures the tree is created within the reactive context
+      // ✅ Create component tree
       const createTree = () => getComponentTree(
         this._Component!,
         props,
-        hookMethods,
-        getChildren(this),
+        hookMethods
       );
 
       if (isSSR) {
@@ -232,8 +249,28 @@ export function getHooks(components: ComponentMap): { SolidHook: ViewHook } {
 
     updated() {
       if (this._setProps) {
+        const debug = this.el.getAttribute("data-debug") === "true";
+        const componentName = this.el.getAttribute("data-name");
+
+        if (debug) {
+          console.group(`[LiveSolidJS] ⚡ Updated: ${componentName} @ ${new Date().toLocaleTimeString()}`);
+        }
+
+        // Update slots (Phase 1: Multi-slot support)
+        const slots = getSlots(this.el);
+        const { default: children, ...namedSlots } = slots;
+        
+        // Update slots in the store
+        const slotsToUpdate = { ...namedSlots, children: children || [] };
+        this._setProps!(slotsToUpdate);
+
         // Get streams diff before updating props
         const streamsDiff = getDiff(this.el, "data-streams-diff");
+        
+        if (debug && streamsDiff.length > 0) {
+          console.log("Stream Patches:", streamsDiff);
+        }
+
         // Update stream keys tracking
         streamsDiff.forEach(op => {
           const parts = op.path.split('/');
@@ -249,6 +286,9 @@ export function getHooks(components: ComponentMap): { SolidHook: ViewHook } {
           const propsDiff = JSON.parse(propsDiffAttr);
           
           if (propsDiff && propsDiff.length > 0) {
+            if (debug) {
+              console.log("Property Patches:", propsDiff);
+            }
             // Apply props diff using JSON patch
             const patches = propsDiff.map(([op, path, value]: [string, string, any]) => ({
               op,
@@ -266,6 +306,10 @@ export function getHooks(components: ComponentMap): { SolidHook: ViewHook } {
 
           // Parse new props if available
           const newProps = newPropsAttr ? JSON.parse(newPropsAttr) : {};
+
+          if (debug && Object.keys(newProps).length > 0) {
+            console.log("Full Props Sync:", newProps);
+          }
 
           // Strategy: only update non-stream props individually
           // Stream props are ONLY updated via applyPatch to preserve accumulation
@@ -287,10 +331,9 @@ export function getHooks(components: ComponentMap): { SolidHook: ViewHook } {
           }));
         }
 
-        // Note: Event handlers are only set once during mount.
-        // They don't need to be updated on every render since they are 
-        // functions that call pushEvent, which doesn't change.
-        // Updating them on every render would cause infinite loops.
+        if (debug) {
+          console.groupEnd();
+        }
       }
     },
 
