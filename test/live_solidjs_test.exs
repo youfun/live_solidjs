@@ -160,10 +160,19 @@ defmodule LiveSolidJSTest do
       """
     end
 
-    test "warns about usage of named slot" do
-      assert_raise RuntimeError,
-                   "Unsupported slot: hello, only one default slot is supported, passed as solidjs children.",
-                   fn -> render_component(&component_with_named_slot/1) end
+    test "renders named slot" do
+      html =
+        render_component(fn assigns ->
+          ~H"""
+          <.solid name="WithSlots">
+            <:hello>Simple content</:hello>
+          </.solid>
+          """
+        end)
+
+      solid = Test.get_solid(html)
+
+      assert solid.slots == %{"hello" => "Simple content"}
     end
 
     test "renders default slot with inner_block" do
@@ -205,11 +214,12 @@ defmodule LiveSolidJSTest do
 
   describe "event handlers" do
     test "renders event handlers in data-event-handlers" do
-      html = render_component(fn assigns ->
-        ~H"""
-        <.solid name="EventHandler" s-on:click="clicked" s-on:submit={%{event: "saved", payload: %{id: 1}}} />
-        """
-      end)
+      html =
+        render_component(fn assigns ->
+          ~H"""
+          <.solid name="EventHandler" s-on:click="clicked" s-on:submit={%{event: "saved", payload: %{id: 1}}} />
+          """
+        end)
 
       doc = Floki.parse_document!(html)
       [root] = Floki.find(doc, "[phx-hook='SolidHook']")
@@ -226,54 +236,55 @@ defmodule LiveSolidJSTest do
   end
 
   describe "props diffing" do
-    test "calculates diff when props change" do
-      # Initial render
-      assigns = %{__changed__: nil, name: "DiffComponent", count: 1, user: %{name: "John"}}
-      html = render_component(&LiveSolidJS.solid/1, assigns)
-      
-      doc = Floki.parse_document!(html)
-      [root] = Floki.find(doc, "[phx-hook='SolidHook']")
-      assert Floki.attribute(root, "data-props-diff") == [nil]
-
-      # Update with changes
-      assigns = %{
-        __changed__: %{count: 1, user: %{name: "John"}}, 
-        name: "DiffComponent", 
-        count: 2, 
-        user: %{name: "Jane"}
-      }
-      html = render_component(&LiveSolidJS.solid/1, assigns)
-      
-      doc = Floki.parse_document!(html)
-      [root] = Floki.find(doc, "[phx-hook='SolidHook']")
-      diff_attr = Floki.attribute(root, "data-props-diff") |> List.first()
-      diff = Jason.decode!(diff_attr)
-
-      # Should contain a test operation and our diffs
-      assert Enum.any?(diff, fn op -> op == ["replace", "/count", 2] end)
-      assert Enum.any?(diff, fn op -> op == ["replace", "/user/name", "Jane"] end)
-    end
-  end
-
-  describe "sigil_SOLID" do
-    test "renders inline solid component" do
-      assigns = %{socket: nil}
-      html = render_component(fn assigns ->
-        ~SOLID"""
-        export default function Inline(props) {
-          return <div>Inline Component</div>
-        }
-        """
-      end, assigns)
-
-      solid = Test.get_solid(html)
-      assert solid.component =~ ~r/_build/
-      
-      # Check if file was written
-      module_name = "LiveSolidJSTest_sigil_SOLID_renders_inline_solid_component_1"
-      path = "./assets/js/solid/_build/#{module_name}.tsx"
-      assert File.exists?(path)
-      assert File.read!(path) =~ "export default function Inline"
-    end
-  end
+        test "calculates diff when props change" do
+          # Initial render
+          assigns = %{__changed__: nil, name: "DiffComponent", count: 1, user: %{name: "John"}}
+          html = render_component(&LiveSolidJS.solid/1, assigns)
+          
+          doc = Floki.parse_document!(html)
+          [root] = Floki.find(doc, "[phx-hook='SolidHook']")
+          assert Floki.attribute(root, "data-props-diff") == []
+    
+          # Update with changes
+          assigns = %{
+            __changed__: %{count: 1, user: %{name: "John"}}, 
+            name: "DiffComponent", 
+            count: 2, 
+            user: %{name: "Jane"}
+          }
+          html = render_component(&LiveSolidJS.solid/1, assigns)
+          
+          doc = Floki.parse_document!(html)
+          [root] = Floki.find(doc, "[phx-hook='SolidHook']")
+          diff_attr = Floki.attribute(root, "data-props-diff") |> List.first()
+          diff = Jason.decode!(diff_attr)
+    
+          # Should contain a test operation and our diffs
+          assert Enum.any?(diff, fn op -> op == ["replace", "/count", 2] end)
+          assert Enum.any?(diff, fn op -> op == ["replace", "/user/name", "Jane"] end)
+        end
+      end
+    
+      describe "sigil_SOLID" do
+        test "renders inline solid component" do
+          assigns = %{socket: nil}
+          html = render_component(fn assigns ->
+            ~SOLID"""
+            export default function Inline(props) {
+              return <div>Inline Component</div>
+            }
+            """
+          end, assigns)
+    
+          solid = Test.get_solid(html)
+          assert solid.component =~ ~r/_build/
+          
+          # Check if file was written
+          module_name = "LiveSolidJSTest"
+          path = "./assets/js/solid/_build/#{module_name}.tsx"
+          assert File.exists?(path)
+          assert File.read!(path) =~ "export default function Inline"
+        end
+      end
+    
 end

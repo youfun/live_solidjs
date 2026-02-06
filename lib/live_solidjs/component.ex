@@ -129,7 +129,9 @@ defmodule LiveSolidJS.Component do
     names = Enum.map(props, fn {name, _type, _opts} -> name end)
 
     case names -- Enum.uniq(names) do
-      [] -> :ok
+      [] ->
+        :ok
+
       dupes ->
         raise ArgumentError, "duplicate prop definitions #{inspect(dupes)} in #{inspect(module)}"
     end
@@ -137,7 +139,9 @@ defmodule LiveSolidJS.Component do
     event_names = Enum.map(emits, fn {name, _opts} -> name end)
 
     case event_names -- Enum.uniq(event_names) do
-      [] -> :ok
+      [] ->
+        :ok
+
       dupes ->
         raise ArgumentError, "duplicate emit definitions #{inspect(dupes)} in #{inspect(module)}"
     end

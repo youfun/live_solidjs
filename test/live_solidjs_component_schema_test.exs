@@ -4,9 +4,9 @@ defmodule LiveSolidJS.ComponentSchemaTest do
   defmodule ExampleComponent do
     use LiveSolidJS.Component
 
-    prop :data, :list, required: true, doc: "data points"
-    prop :color, :string, default: "blue"
-    emit :on_select
+    prop(:data, :list, required: true, doc: "data points")
+    prop(:color, :string, default: "blue")
+    emit(:on_select)
   end
 
   test "exports schema from DSL" do
