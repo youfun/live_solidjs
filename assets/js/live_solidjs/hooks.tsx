@@ -3,7 +3,7 @@ import { JSX, createSignal, Accessor } from "solid-js";
 import { createStore, reconcile, produce, SetStoreFunction } from "solid-js/store";
 import { getComponentTree } from "./utils";
 import { applyPatch, Operation } from "./jsonPatch";
-import type { LiveProps } from "./index.d.mts";
+import type { LiveProps, LiveSocket } from "./index.d.mts";
 
 // Phoenix LiveView Hook interface
 interface ViewHook {
@@ -20,19 +20,20 @@ interface ViewHook {
 }
 
 interface SolidHookInstance extends ViewHook {
-  _Component?: (props: any) => JSX.Element;
+  _Component?: (props: Record<string, any>) => JSX.Element;
   _setProps?: SetStoreFunction<Record<string, any>>;
   _props?: Record<string, any>;
   _streamKeys?: Set<string>;
-  _eventHandlers?: Record<string, Function>;
+  _onceKeys?: Set<string>;
+  _eventHandlers?: Record<string, (payload?: any) => void>;
   _dispose?: () => void;
-  liveSocket?: any;
+  liveSocket?: LiveSocket;
   _context?: Accessor<Record<string, any>>;
   _setContext?: (val: Record<string, any>) => void;
 }
 
 interface ComponentMap {
-  [key: string]: (props: any) => JSX.Element;
+  [key: string]: (props: Record<string, any>) => JSX.Element;
 }
 
 function getAttributeJson(el: HTMLElement, attributeName: string): Record<string, any> {
@@ -51,6 +52,12 @@ function getDiff(el: HTMLElement, attributeName: string): Operation[] {
 
 function getOnceProps(el: HTMLElement): Record<string, any> {
   return getAttributeJson(el, "data-props-once") || {};
+}
+
+function isOncePath(path: string, onceKeys?: Set<string>): boolean {
+  if (!onceKeys || onceKeys.size === 0) return false;
+  const [, key] = path.split("/");
+  return Boolean(key) && onceKeys.has(key);
 }
 
 function getSlots(el: HTMLElement): Record<string, () => JSX.Element> {
@@ -77,7 +84,7 @@ function getHookMethods(hook: SolidHookInstance): LiveProps {
     upload: hook.upload.bind(hook),
     uploadTo: hook.uploadTo.bind(hook),
     el: hook.el,
-    liveSocket: (hook as any).liveSocket,
+    liveSocket: hook.liveSocket!,
     get context() {
       return hook._context ? hook._context() : {};
     },
@@ -177,8 +184,8 @@ function parseEventHandlers(
 }
 
 export function getHooks(components: ComponentMap): { SolidHook: ViewHook } {
-  const SolidHook: any = {
-    mounted() {
+  const SolidHook: Partial<SolidHookInstance> = {
+    mounted(this: SolidHookInstance) {
       const debug = this.el.getAttribute("data-debug") === "true";
       const componentName = this.el.getAttribute("data-name");
       if (!componentName) {
@@ -194,6 +201,7 @@ export function getHooks(components: ComponentMap): { SolidHook: ViewHook } {
 
       const initialProps = getAttributeJson(this.el, "data-props");
       const onceProps = getOnceProps(this.el);
+      this._onceKeys = new Set(Object.keys(onceProps));
       const hookMethods = getHookMethods(this);
 
       if (debug) {
@@ -239,7 +247,11 @@ export function getHooks(components: ComponentMap): { SolidHook: ViewHook } {
       });
 
       // Apply initial stream diff if present
-      applyPatch(props, initialStreamsDiff);
+      if (initialStreamsDiff.length > 0) {
+        this._setProps!(produce((draft) => {
+          applyPatch(draft, initialStreamsDiff);
+        }));
+      }
 
       const isSSR = this.el.hasAttribute("data-ssr");
 
@@ -263,7 +275,7 @@ export function getHooks(components: ComponentMap): { SolidHook: ViewHook } {
       }
     },
 
-    updated() {
+    updated(this: SolidHookInstance) {
       if (this._setProps) {
         const debug = this.el.getAttribute("data-debug") === "true";
         const componentName = this.el.getAttribute("data-name");
@@ -317,9 +329,30 @@ export function getHooks(components: ComponentMap): { SolidHook: ViewHook } {
               value,
             }));
 
-            this._setProps!(produce((draft) => {
-              applyPatch(draft, patches);
-            }));
+            // Filter out patches that target "once" props
+            const filteredPatches = patches.filter(patch => !isOncePath(patch.path, this._onceKeys));
+            
+            if (filteredPatches.length > 0) {
+              this._setProps!(produce((draft) => {
+                applyPatch(draft, filteredPatches);
+              }));
+            }
+          }
+        } else {
+          // Full props update (fallback for compatibility or when diff is not available)
+          const newPropsAttr = this.el.getAttribute("data-props");
+          const newProps = newPropsAttr ? JSON.parse(newPropsAttr) : {};
+
+          if (debug && Object.keys(newProps).length > 0) {
+            console.log("Full Props Sync:", newProps);
+          }
+
+          // Strategy: only update non-stream props individually
+          // Stream props are ONLY updated via applyPatch to preserve accumulation
+          for (const key in newProps) {
+            if (!this._streamKeys!.has(key) && !this._onceKeys?.has(key)) {
+              this._setProps!(key, newProps[key]);
+            }
           }
         }
 
@@ -336,7 +369,7 @@ export function getHooks(components: ComponentMap): { SolidHook: ViewHook } {
       }
     },
 
-    destroyed() {
+    destroyed(this: SolidHookInstance) {
       if (this._dispose) {
         window.addEventListener(
           "phx:page-loading-stop",

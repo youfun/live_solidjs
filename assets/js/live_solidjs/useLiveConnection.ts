@@ -1,7 +1,8 @@
 import { createSignal, onMount, onCleanup, Accessor } from "solid-js";
 import { useLiveSolidJS } from "./context";
+import type { ConnectionState, PhxSocket } from "./index.d.mts";
 
-export type ConnectionState = "connecting" | "open" | "closing" | "closed";
+export type { ConnectionState };
 
 export interface UseLiveConnectionReturn {
   connectionState: Accessor<ConnectionState>;
@@ -46,10 +47,10 @@ export function useLiveConnection(): UseLiveConnectionReturn {
 
   const isConnected = () => connectionState() === "open";
 
-  let openRef: any = null;
-  let closeRef: any = null;
-  let errorRef: any = null;
-  let currentSocket: any = null;
+  let openRef: string | null = null;
+  let closeRef: string | null = null;
+  let errorRef: string | null = null;
+  let currentSocket: PhxSocket | null = null;
 
   onMount(() => {
     // Only access context in onMount (client-side only)

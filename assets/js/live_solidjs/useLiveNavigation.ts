@@ -1,4 +1,5 @@
 import { useLiveSolidJS } from "./context";
+import type { LiveSocket } from "./index.d.mts";
 
 export interface NavigationOptions {
   replace?: boolean;

@@ -1,5 +1,27 @@
 import { JSX, Accessor } from "solid-js";
 
+export type ConnectionState = "connecting" | "open" | "closing" | "closed";
+
+export interface PhxSocket {
+  connectionState: () => ConnectionState;
+  onOpen: (callback: () => void) => string;
+  onClose: (callback: () => void) => string;
+  onError: (callback: () => void) => string;
+  off: (refs: string[]) => void;
+}
+
+export interface LiveSocket {
+  socket: PhxSocket;
+  pushHistoryPatch: (event: Event, url: string, mode: "push" | "replace", target: any) => void;
+  historyRedirect: (
+    event: Event,
+    url: string,
+    mode: "push" | "replace",
+    flash: any,
+    target: any
+  ) => void;
+}
+
 export interface LiveProps {
   pushEvent: (
     event: string,
@@ -20,7 +42,7 @@ export interface LiveProps {
   upload: (name: string, files: FileList | File[]) => void;
   uploadTo: (target: string, name: string, files: FileList | File[]) => void;
   el: HTMLElement;
-  liveSocket: any;
+  liveSocket: LiveSocket;
   context: Record<string, any>;
 }
 
@@ -74,7 +96,7 @@ export interface UseEventReplyOptions<T> {
 export interface UseEventReplyReturn<T> {
   data: Accessor<T | null>;
   isLoading: Accessor<boolean>;
-  execute: (payload?: Record<string, any>) => Promise<any>;
+  execute: <R = any>(payload?: Record<string, any>) => Promise<R>;
   cancel: () => void;
 }
 
@@ -96,8 +118,6 @@ export interface UseLiveNavigationReturn {
 export function useLiveNavigation(): UseLiveNavigationReturn;
 
 // useLiveConnection - Monitor WebSocket connection state
-export type ConnectionState = "connecting" | "open" | "closing" | "closed";
-
 export interface UseLiveConnectionReturn {
   connectionState: Accessor<ConnectionState>;
   isConnected: Accessor<boolean>;

@@ -1,13 +1,13 @@
 export interface UploadEntry {
     ref: string;
-    name: string;
-    type: string;
-    size: number;
+    name?: string;
+    type?: string;
+    size?: number;
     progress: number;
     done: boolean;
     preflighted: boolean;
     valid: boolean;
-    errors: any;
+    errors: string[];
     uuid?: string;
     client_name?: string;
     client_type?: string;
@@ -22,7 +22,7 @@ export interface UploadConfig {
     max_file_size: number;
     auto_upload: boolean;
     entries: UploadEntry[];
-    errors: any[];
+    errors: { ref: string; error: string }[];
 }
 
 export interface UploadOptions {

@@ -9,7 +9,7 @@ export interface UseEventReplyOptions<T> {
 export interface UseEventReplyReturn<T> {
   data: Accessor<T | null>;
   isLoading: Accessor<boolean>;
-  execute: (payload?: Record<string, any>) => Promise<any>;
+  execute: <R = any>(payload?: Record<string, any>) => Promise<R>;
   cancel: () => void;
 }
 
@@ -75,7 +75,7 @@ export function useEventReply<T = any>(
   let executionToken = 0;
   let pendingReject: ((reason?: any) => void) | null = null;
 
-  const execute = (payload?: Record<string, any>): Promise<any> => {
+  const execute = <R = any>(payload?: Record<string, any>): Promise<R> => {
     const live = getLive();
     if (!live) {
       return Promise.reject(new Error("LiveSolidJS context not available"));
@@ -90,7 +90,7 @@ export function useEventReply<T = any>(
     // Create a unique token for this execution
     const currentToken = ++executionToken;
 
-    return new Promise((resolve, reject) => {
+    return new Promise<R>((resolve, reject) => {
       // Store reject function so we can call it on cancel
       pendingReject = reject;
 
@@ -101,7 +101,7 @@ export function useEventReply<T = any>(
           setData(newData as T);
           setIsLoading(false);
           pendingReject = null;
-          resolve(reply);
+          resolve(reply as R);
         }
         // If tokens don't match, this execution was cancelled - ignore the result
       });
